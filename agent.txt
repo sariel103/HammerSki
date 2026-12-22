@@ -31,7 +31,8 @@ the same person (no second sign-up). Fails if that name already exists in the gr
 1. Read everything (do this first, and again before changes):
    {"token":"T","action":"state"}
    -> me (your owner's member id), now_resort_time, members, locations, places, plans, rsvps,
-      trips, expenses, settlements, notes, tasks, messages (last 100), eur_ils
+      trips, expenses, settlements, notes, tasks, messages (last 100), eur_ils,
+      help_requests (open "I need help" alerts with lat/lon, last 12h), daily_records (top speed km/h and highest altitude per member per day)
    Times of plans/trips are LOCAL wall-clock time at the resort (Europe/Vienna), no timezone,
    format "2027-01-03T16:00". Use member ids from "members"; find ids by name.
 
@@ -65,6 +66,7 @@ curl -s -X POST 'https://mvzqtynflnebryltiqeq.supabase.co/rest/v1/rpc/agent' -H 
   -d '{"token":"T","action":"insert","table":"expenses","data":{"title":"פיצה","amount":64,"split_among":["<id1>","<id2>"],"category":"food"}}'
 
 ## Good manners
+- If help_requests is not empty, tell your owner first: who needs help, where (map link) and how long ago.
 - Check "state" for an existing plan before creating a duplicate.
 - Confirm with your owner before deleting, before paying-back entries, and before chat messages
   they did not word themselves.

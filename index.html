@@ -2282,7 +2282,8 @@ async function fetchWx(){
   u.searchParams.set('current','temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,weather_code');
   u.searchParams.set('daily','weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,wind_gusts_10m_max');
   u.searchParams.set('hourly','snow_depth'); u.searchParams.set('forecast_days','3'); u.searchParams.set('timezone','Europe/Vienna');
-  const r=await fetchT(u,{},9000); if(!r.ok) throw new Error('weather '+r.status); let j=await r.json(); if(!Array.isArray(j)) j=[j];
+  const r=await fetchT(u,{},9000); if(!r.ok) throw new Error('weather '+r.status); let j=await r.json(); if(j?.error) throw new Error('weather: '+j.reason); if(!Array.isArray(j)) j=[j];
+  if(!j.length||!j.every(x=>x?.current&&x?.daily)) throw new Error('weather: bad data');   // keep the last good copy
   const d={t:Date.now(),spots:j.map(x=>{ const i=Math.max(0,(x.hourly?.time||[]).indexOf(String(x.current?.time||'').slice(0,13)+':00'));
     return {cur:x.current, daily:x.daily, depth:x.hourly?.snow_depth?.[i]}; })};
   $ls.set('wx',d); return d;
@@ -2587,7 +2588,12 @@ function App({store}){
     <header class="top"><div class="brand"><img class="badge69" src="icon-192.png" alt=""/><div><b>${C.APP_SUB}</b><small>${(()=>{ const n=Math.ceil((new Date(C.TRIP_START+'T00:00')-new Date())/864e5); return n>1?`עוד ${n} ימים · `:n===1?'מחר טסים! · ':''; })()}St. Anton · <bdi dir="ltr">${dayParts(C.TRIP_START).dm}–${dayParts(C.TRIP_END).dm}</bdi></small></div></div>
       <div class="top-l">${!net.online||net.pending?html`<span class="livechip off" title="השינויים יישלחו כשיחזור חיבור">${I('offline','sm')}${net.pending?html`${net.pending}<span class="lc-w"> ממתינים לשליחה</span>`:html`<span class="lc-w">${net.syncedAt?`בלי קליטה · ${ago(net.syncedAt).replace('לפני ','מלפני ')}`:'בלי קליטה'}</span>`}</span>`:html`<span class="livechip" title=${live+' פעילים עכשיו'}><i></i>${live} פעילים<span class="lc-w"> עכשיו</span></span>`}${me.is_admin&&html`<button class="hbtn" onClick=${()=>setSheet({type:'admin'})} aria-label="ניהול הקבוצה" title="ניהול הקבוצה">${I('shield')}</button>`}<button class="me-btn" onClick=${()=>setSheet({type:'profile'})} aria-label="הגדרות" title="הגדרות והפרופיל שלי"><img src=${avatarOf(me)} alt=""/><span class="gearb">${I('gear')}</span></button></div></header>
     <div>${DEMO&&html`<div class="demobar">מצב הדגמה · כל השמות, המיקומים והסכומים כאן לדוגמה</div>`}
-      ${(()=>{ if(DEMO) return null; const st=setupState(c), n=[st.home,st.loc,st.map,st.ot].filter(Boolean).length; if(n===4) return null;
+      ${(()=>{ if(DEMO) return null; const st=setupState(c), n=[st.home,st.loc,st.map,st.ot].filter(Boolean).length;
+        const dleft=Math.ceil((new Date(C.TRIP_START+'T00:00')-new Date())/864e5);
+        if(n===4 && dleft>=0 && dleft<=3 && !GOOGLE && !$ls.get('offlineMap',null) && $ls.get('mapNag',0)<Date.now())
+          return html`<div class="instbar"><b class="sb-n">🗺️</b><span>לפני הטיסה: שומרים את המפה לשימוש בלי קליטה<small class="lc-w"> · כדאי ב-Wi-Fi</small></span>
+            <button class="btn acc" onClick=${()=>setSheet({type:'profile'})}>לשמירה</button><button class="ib sm" onClick=${()=>{ $ls.set('mapNag',Date.now()+864e5); setInstHide(x=>!x); }} aria-label="לא עכשיו">${I('x','sm')}</button></div>`;
+        if(n===4) return null;
         if(st.ot && $ls.get('setupSnooze',0)>Date.now()) return null;
         return html`<div class="instbar"><b class="sb-n">${n}/4</b><span>${st.ot?'עוד כמה הכנות לטיול':html`חסר OwnTracks <small>(חובה)</small>`}<small class="lc-w"> · לחיצה ממשיכה מאיפה שעצרתם</small></span>
           <button class="btn acc" onClick=${()=>setSheet({type:'welcome'})}>להמשך</button>

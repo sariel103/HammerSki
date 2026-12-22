@@ -372,6 +372,9 @@ details.raw summary,details.more summary{cursor:pointer;font-size:14px;color:var
 .psbusy,.psby{font-size:12px;color:var(--mut);padding:6px 10px}.psby{text-align:left;direction:ltr}
 .gmk{position:absolute;transform:translate(-50%,-50%);cursor:pointer}
 /* v9 */
+.mk-p.sx-dance img{animation:sxhop .9s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes sxhop{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-6px) rotate(-6deg)}50%{transform:translateY(0) rotate(0)}75%{transform:translateY(-6px) rotate(6deg)}}
+@media (prefers-reduced-motion:reduce){.mk-p.sx-dance img{animation:none}}
 .privacy{margin:8px 0 0;padding-inline-start:18px;display:grid;gap:8px;line-height:1.5;font-size:14.5px}
 .pendbox{border:2px solid #f2c200}.pendrow{display:flex;align-items:center;gap:8px;margin-top:8px}.pendrow img{width:36px;height:36px;border-radius:50%;object-fit:cover}.pendrow b{flex:1}
 .mk-p .sx{position:absolute;top:-13px;left:50%;width:40px;height:20px;margin-left:-20px;background:center/contain no-repeat;z-index:2;pointer-events:none}
@@ -610,6 +613,7 @@ const SURP=new Map(), sk=id=>SURP.get(id);
 const SX_IMG={
   pilot_senior:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30"><path d="M6 22q24-26 48 0z" fill="#1d2b4f"/><rect x="4" y="20" width="52" height="7" rx="3" fill="#111a33"/><rect x="8" y="17" width="44" height="3" fill="#f2c200"/><path d="M24 9h12l-2 6h-8z" fill="#f2c200"/></svg>'),
   religious:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30"><path d="M14 27q16-22 32 0z" fill="#2c5aa0"/><path d="M17 24q13-15 26 0" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="3 2"/></svg>'),
+  brat:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30"><path d="M10 28q-2-16 8-24q-2 12 6 22z" fill="#d93025"/><path d="M50 28q2-16-8-24q2 12-6 22z" fill="#d93025"/></svg>'),
   snowking:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30"><path d="M12 26l-3-18 11 9 10-14 10 14 11-9-3 18z" fill="#f2c200" stroke="#a87b00" stroke-width="1.5"/><circle cx="30" cy="14" r="2.5" fill="#d93025"/></svg>')};
 const viennaNow=()=>{ const f=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',weekday:'short',hour:'2-digit',hour12:false}).formatToParts(new Date()); const g=t=>f.find(x=>x.type===t)?.value; return {wd:g('weekday'),h:+g('hour')}; };
 const dayNo=()=>Math.floor(Date.now()/864e5);
@@ -619,6 +623,11 @@ function sxTag(id,name){ const k=sk(id), f=first(name||'');
   if(k==='season') return dayNo()%2?'עונת מסה 🍔':'עונת חיטוב 🥗';
   if(k==='religious'){ const v=viennaNow(); return (v.wd==='Fri'&&v.h>=16)||(v.wd==='Sat'&&v.h<18)?'שבת שלום, קפטן 🕯️':'הטייס הדתי הראשון בטייסת'; }
   if(k==='snowking') return '🏂 מלך הסנובורד';
+  if(k==='captive_baby'){ const v=viennaNow(); return (v.wd==='Fri'&&v.h>=16)||(v.wd==='Sat'&&v.h<18)?'שבת שלום… או שלא 😇':'תינוק שנשבה 👶'; }
+  if(k==='dancer') return '🕺 מוביל רביעייה בכיר';
+  if(k==='v2') return 'גרסה 2.0 · חטוב 💪';
+  if(k==='mizrahi') return 'הטייס המזרחי של הטייסת 🪬';
+  if(k==='brat') return 'ילד חרא מוסמך 😈';
   return null; }
 const sxHat=id=>{ const u=SX_IMG[sk(id)]; return u?`<i class="sx" style="background-image:url('${u}')"></i>`:''; };
 // who may delete what (the server enforces the same rule; this only hides buttons that would not work)
@@ -1231,7 +1240,7 @@ function buildItems(c){
     for(const g of groups){
       if(g.list.length===1){ const {m,lat,lon,cls}=g.list[0], me=m.id===c.me?.id;
         out.push({key:'m'+m.id,lon,lat,z:me?40:30,onClick:()=>c.open({type:'member',id:m.id}),
-          html:`<div class="mk mk-p ${cls}${me?' me':''}${sk(m.id)==='big'?' sx-big':''}">${sxHat(m.id)}<img src="${esc(avatarOf(m))}" alt=""><span class="mk-n">${esc(me?'אני':first(m.name))}${sk(m.id)==='nvda'?`<em class="nv">NVDA ▼${nvdaDrop()}%</em>`:''}</span></div>`});
+          html:`<div class="mk mk-p ${cls}${me?' me':''}${sk(m.id)==='big'?' sx-big':''}${sk(m.id)==='dancer'?' sx-dance':''}">${sxHat(m.id)}<img src="${esc(avatarOf(m))}" alt=""><span class="mk-n">${esc(me?'אני':first(m.name))}${sk(m.id)==='nvda'?`<em class="nv">NVDA ▼${nvdaDrop()}%</em>`:''}</span></div>`});
       } else { const ids=g.list.map(x=>x.m.id).sort();
         out.push({key:'c'+ids.join(','),lon:g.lon,lat:g.lat,z:35,onClick:()=>c.open({type:'cluster',ids}),
           html:`<div class="mk mk-cl${c.planMode?' planned':''}">${g.list.slice(0,3).map(x=>`<img src="${esc(avatarOf(x.m))}" alt="">`).join('')}<b>${g.list.length}</b></div>`});
@@ -1441,7 +1450,7 @@ function MemberSheet({c, id}){
     ${c.me.is_admin&&c.store.setSurprise&&html`<details class="more"><summary>הפתעה אישית (רק מנהלים רואים)</summary><div style="margin-top:10px">
       <select aria-label="הפתעה" value=${sk(m.id)||''} onChange=${e=>c.run(()=>c.store.setSurprise(m.id,e.target.value),'עודכן')}>
         <option value="">אוטומטי לפי השם</option><option value="none">בלי הפתעה</option>
-        ${[['spy','מרגל'],['pilot_senior','טייס ותיק'],['nvda','מניה יורדת'],['big','אייקון ענק'],['season','עונות'],['religious','כיפה ושבת'],['payall','משלם על כולם'],['snowking','מלך הסנובורד']].map(([v,l])=>html`<option value=${v}>${l}</option>`)}
+        ${[['captive_baby','תינוק שנשבה'],['dancer','רקדן'],['v2','גרסה 2.0'],['mizrahi','טייס מזרחי'],['brat','ילד רע'],['spy','מרגל'],['pilot_senior','טייס ותיק'],['nvda','מניה יורדת'],['big','אייקון ענק'],['season','עונות'],['religious','כיפה ושבת'],['payall','משלם על כולם'],['snowking','מלך הסנובורד']].map(([v,l])=>html`<option value=${v}>${l}</option>`)}
       </select></div></details>`}
     ${m.id!==c.me.id&&html`<details class="more"><summary>עדכון התמונה של ${first(m.name)}</summary><div style="margin-top:10px"><${AvatarEditor} id=${m.id} name=${m.name} value=${m.avatar} onChange=${v=>c.run(()=>c.store.setAvatar(m.id,v),'התמונה עודכנה')}/></div></details>`}
     ${plans.length>0&&html`<div class="box"><h4>בתוכניות</h4><div class="mini">${plans.slice(0,5).map(p=>{ const dp=dayParts(p.starts_at); return html`<button onClick=${()=>c.open({type:'plan',id:p.id})}><span class="tm">${dp.short} ${dp.dm} · ${hm(p.starts_at)}</span>${p.title}${orgOf(p)===id?html` <span class="tagsm">מארגן/ת</span>`:''}</button>`; })}</div></div>`}

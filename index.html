@@ -372,6 +372,18 @@ details.raw summary,details.more summary{cursor:pointer;font-size:14px;color:var
 .psbusy,.psby{font-size:12px;color:var(--mut);padding:6px 10px}.psby{text-align:left;direction:ltr}
 .gmk{position:absolute;transform:translate(-50%,-50%);cursor:pointer}
 /* v9 */
+.jnote{background:#fde8e8;color:#8c1d18;border-radius:12px;padding:10px 14px;margin:12px 0 0;max-width:360px;text-align:center;font-weight:600}
+.psearch{display:flex;align-items:center;gap:8px;margin:0 12px 8px;padding:0 12px;border-radius:12px;background:var(--bg2,#f1efe9);color:var(--mut)}
+.psearch input{flex:1;border:0;background:transparent;min-height:42px;font:inherit;color:var(--ink);outline:none}
+/* glove-friendly: bigger touch areas and readable small text on the slopes */
+.top-l .hbtn,.top-l .me-btn{min-width:44px;min-height:44px}
+.ib.sm{min-width:40px;min-height:40px}
+.people-h select{min-height:40px}
+.tagbtn{min-height:36px;padding-inline:12px}
+.ttime a{display:inline-block;padding:10px 4px;margin:-10px 0}
+details>summary{padding-block:8px}
+.pchip small{font-size:12.5px}
+.mk-n{font-size:12px}
 .mk-p.sx-dance img{animation:sxhop .9s ease-in-out infinite;transform-origin:50% 100%}
 @keyframes sxhop{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-6px) rotate(-6deg)}50%{transform:translateY(0) rotate(0)}75%{transform:translateY(-6px) rotate(6deg)}}
 @media (prefers-reduced-motion:reduce){.mk-p.sx-dance img{animation:none}}
@@ -502,6 +514,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x'+Math.random().toString(36).slice(2)+Date.now().toString(36));
 function hash(s){ let h=2166136261; for(const ch of String(s)){ h^=ch.codePointAt(0); h=Math.imul(h,16777619); } return h>>>0; }
 const first = n => String(n||'').trim().split(/\s+/)[0] || '?';
+// first name, plus the last name's first letter when two people share a first name (three Yuvals...)
+let FIRST_DUP=new Set();
+const markDupFirsts = ms => { const cnt={}; for(const m of ms){ const f=first(m.name).toLowerCase(); cnt[f]=(cnt[f]||0)+1; } FIRST_DUP=new Set(Object.keys(cnt).filter(k=>cnt[k]>1)); };
+const short = n => { const w=String(n||'').trim().split(/\s+/), f=w[0]||'?'; return FIRST_DUP.has(f.toLowerCase())&&w.length>1 ? `${f} ${w[w.length-1][0]}׳` : f; };
 const trunc = (s,n) => { s=String(s||''); return s.length>n ? s.slice(0,n-1)+'…' : s; };
 // location is shared with the group only around the trip (the server enforces the same rule)
 // OwnTracks works for this person: a recent OwnTracks position, or the server heard from it in the last 2 days
@@ -1195,6 +1211,7 @@ function GlMap({c, items, active}){
       bearing:()=>m.getBearing()
     };
     m.on('rotate',()=>c.setBearing(Math.round(m.getBearing())));
+    m.on('zoomend',()=>c.setZoom(Math.round(m.getZoom()*2)/2)); c.setZoom(Math.round(m.getZoom()*2)/2);
     m.on('dragstart',e=>{ if(e.originalEvent) c.setFollow(f=>f==='off'?f:'off'); });
     return ()=>m.remove();
   },[]);
@@ -1236,11 +1253,14 @@ function buildItems(c){
       ? ms.map(m=>{ const p=plannedAt(c,m.id); return p&&{m,lat:p.lat,lon:p.lon,cls:'planned'}; }).filter(Boolean)
       : ms.filter(m=>c.locOf[m.id]).map(m=>{ const l=c.locOf[m.id]; return {m,lat:l.lat,lon:l.lon,cls:m.sharing===false?'f-paused':'f-'+fresh(l.updated_at)}; });
     const groups=[];
-    for(const x of pts){ const g=groups.find(g=>meters(g.lat,g.lon,x.lat,x.lon)<45); if(g) g.list.push(x); else groups.push({lat:x.lat,lon:x.lon,list:[x]}); }
+    // group people who would overlap on screen at the current zoom (about 54px apart), never less than 45 m
+    const mpp=156543*Math.cos(47.13*Math.PI/180)/Math.pow(2,c.zoom||15), near=Math.max(45,54*mpp);
+    for(const x of pts){ const g=groups.find(g=>meters(g.lat,g.lon,x.lat,x.lon)<near);
+      if(g){ g.list.push(x); const n=g.list.length; g.lat+=(x.lat-g.lat)/n; g.lon+=(x.lon-g.lon)/n; } else groups.push({lat:x.lat,lon:x.lon,list:[x]}); }
     for(const g of groups){
       if(g.list.length===1){ const {m,lat,lon,cls}=g.list[0], me=m.id===c.me?.id;
         out.push({key:'m'+m.id,lon,lat,z:me?40:30,onClick:()=>c.open({type:'member',id:m.id}),
-          html:`<div class="mk mk-p ${cls}${me?' me':''}${sk(m.id)==='big'?' sx-big':''}${sk(m.id)==='dancer'?' sx-dance':''}">${sxHat(m.id)}<img src="${esc(avatarOf(m))}" alt=""><span class="mk-n">${esc(me?'אני':first(m.name))}${sk(m.id)==='nvda'?`<em class="nv">NVDA ▼${nvdaDrop()}%</em>`:''}</span></div>`});
+          html:`<div class="mk mk-p ${cls}${me?' me':''}${sk(m.id)==='big'?' sx-big':''}${sk(m.id)==='dancer'?' sx-dance':''}">${sxHat(m.id)}<img src="${esc(avatarOf(m))}" alt=""><span class="mk-n">${esc(me?'אני':short(m.name))}${sk(m.id)==='nvda'?`<em class="nv">NVDA ▼${nvdaDrop()}%</em>`:''}</span></div>`});
       } else { const ids=g.list.map(x=>x.m.id).sort();
         out.push({key:'c'+ids.join(','),lon:g.lon,lat:g.lat,z:35,onClick:()=>c.open({type:'cluster',ids}),
           html:`<div class="mk mk-cl${c.planMode?' planned':''}">${g.list.slice(0,3).map(x=>`<img src="${esc(avatarOf(x.m))}" alt="">`).join('')}<b>${g.list.length}</b></div>`});
@@ -1281,14 +1301,14 @@ function PlanBar({c}){
 // some phones and in-app browsers have no WebGL: then the illustrated map is used instead of an empty screen
 let _gl=null; const hasWebGL=()=>{ if(_gl!==null) return _gl; try{ const cv=document.createElement('canvas'); _gl=!!(cv.getContext('webgl2')||cv.getContext('webgl')); }catch{ _gl=false; } return _gl; };
 function MapScreen({c, active}){
-  const items=useMemo(()=>buildItems(c),[c.d,c.pois,c.filters,c.lodgeF,c.planDay,c.me?.id,c.planMode,c.planTime]);
+  const items=useMemo(()=>buildItems(c),[c.d,c.pois,c.filters,c.lodgeF,c.planDay,c.me?.id,c.planMode,c.planTime,c.zoom]);
   const useGl=!DEMO && !GOOGLE && !!window.maplibregl && hasWebGL() && !c.glFail, useG=GOOGLE && !!window.google?.maps?.importLibrary;
   const dp=dayParts(c.planDay);
   return html`<section class=${'mapscreen'+(c.planMode?' planning':c.peopleOpen?'':' slim')} style=${active?'':'display:none'}>
     ${useG ? html`<${GMap} c=${c} items=${items} active=${active}/>` : useGl ? html`<${GlMap} c=${c} items=${items} active=${active}/>` : html`<${SvgMap} c=${c} items=${items}/>`}
     <div class="chips scroll"><button class=${'chip plan'+(c.planMode?' on':'')} aria-pressed=${c.planMode} onClick=${()=>c.setPlanMode(!c.planMode)}>${I('clock')}לפי תוכנית</button>${FILTERS.map(([k,l,i])=>html`<button class=${'chip'+(c.filters[k]?' on':'')} aria-pressed=${!!c.filters[k]} onClick=${()=>c.setFilters({...c.filters,[k]:!c.filters[k]})}>${I(i)}${k==='plans'?`${l} · ${dp.short} ${dp.dm}`:l}</button>`)}</div>
     ${c.me?.is_admin && c.pendingList?.length>0 && !c.pick && html`<div class="banner">${I('users')}<span>${c.pendingList.length===1?`${first(c.pendingList[0].name)} מחכה לאישור`:`${c.pendingList.length} מחכים לאישור`}</span><button class="btn acc" onClick=${()=>c.open({type:'admin'})}>לאישור</button></div>`}
-    ${!DEMO && !c.geoOk && !c.pick && !c.planMode && !(c.me?.is_admin && c.pendingList?.length>0) && c.me?.sharing!==false && html`<div class="banner">${I('locate')}<span>שתפו מיקום כדי שהחבר׳ה ימצאו אתכם</span><button class="btn acc" onClick=${c.locateMe}>שתף</button></div>`}
+    ${!DEMO && !c.geoOk && !c.pick && !c.planMode && !(c.me?.is_admin && c.pendingList?.length>0) && c.me?.sharing!==false && !otOn(c.me,c.locOf[c.me?.id]) && html`<div class="banner">${I('locate')}<span>שתפו מיקום כדי שהחבר׳ה ימצאו אתכם</span><button class="btn acc" onClick=${c.locateMe}>שתף</button></div>`}
     ${c.pick ? html`<div class="cross" aria-hidden="true"></div>
       <div class="pickbar"><b>${c.pick.label}</b><span>הזיזו את המפה כך שהצלב יעמוד על המקום</span>
       <div class="row end"><button class="btn ghost" onClick=${c.cancelPick}>ביטול</button><button class="btn acc" onClick=${c.confirmPick}>${I('check')} זה המקום</button></div></div>`
@@ -1299,16 +1319,20 @@ function MapScreen({c, active}){
 }
 
 function People({c}){
-  const {d}=c; const lodges=d.places.filter(p=>p.category==='lodging');
-  const list=d.members.filter(m=>!c.lodgeF||m.lodging_id===c.lodgeF).map(m=>({m,l:c.locOf[m.id]}))
+  const {d}=c; const lodges=d.places.filter(p=>p.category==='lodging'); const [q,setQ]=useState('');
+  const qq=q.trim().toLowerCase();
+  const list=d.members.filter(m=>(!c.lodgeF||m.lodging_id===c.lodgeF)&&(!qq||m.name.toLowerCase().includes(qq))).map(m=>({m,l:c.locOf[m.id]}))
     .sort((a,b)=> (b.m.id===c.me?.id)-(a.m.id===c.me?.id) || (!!b.l)-(!!a.l) || (b.l&&a.l ? new Date(b.l.updated_at)-new Date(a.l.updated_at) : 0));
   return html`<div class="people">
     <div class="people-h"><b>החבר׳ה <span class="mut">${list.length}</span></b>
       ${lodges.length>0 && html`<label><span class="sr">סינון לפי לינה</span><select value=${c.lodgeF} onChange=${e=>c.setLodgeF(e.target.value)}><option value="">כל הלינות</option>${lodges.map(p=>html`<option value=${p.id}>${p.name}</option>`)}</select></label>`}
       <button class="ib sm" onClick=${()=>c.setPeopleOpen(false)} aria-label="הסתרת הרשימה" title="הסתרת הרשימה">${I('chevd')}</button></div>
+    ${d.members.length>8&&html`<label class="psearch">${I('search','sm')}<span class="sr">חיפוש חבר</span><input type="search" value=${q} onInput=${e=>setQ(e.target.value)} placeholder="חיפוש לפי שם…" enterkeyhint="search"
+      onKeyDown=${e=>{ if(e.key==='Enter'&&list.length===1){ const {m,l}=list[0]; if(l) c.flyTo(l.lon,l.lat,{up:true}); c.open({type:'member',id:m.id}); e.target.blur(); } }}/></label>`}
+    ${qq&&!list.length&&html`<p class="hint" style="padding:0 14px 8px;margin:0">אין חבר בשם הזה.</p>`}
     <div class="people-row scroll">${list.map(({m,l})=>{ const ghost=m.sharing===false, fr=l?fresh(l.updated_at):'none';
       return html`<button class=${'pchip '+(ghost&&l?'f-paused':'f-'+fr)} onClick=${()=>{ if(l) c.flyTo(l.lon,l.lat,{up:true}); c.open({type:'member',id:m.id}); }}>
-        <img src=${avatarOf(m)} alt=""/><span>${m.id===c.me?.id?'אני':first(m.name)}</span><small>${ghost?(l?'לא מעודכן':'השיתוף הופסק'):l?ago(l.updated_at):'עוד לא נחת'}</small></button>`; })}</div>
+        <img src=${avatarOf(m)} alt=""/><span>${m.id===c.me?.id?'אני':short(m.name)}</span><small>${ghost?(l?'לא מעודכן':'השיתוף הופסק'):l?ago(l.updated_at):'עוד לא נחת'}</small></button>`; })}</div>
   </div>`;
 }
 
@@ -1410,7 +1434,7 @@ function PlanSheet({c, id}){
     <div class="row">${!iOrg&&html`<button class=${'btn '+(mine==='going'?'acc':'soft')} onClick=${()=>rsvp(c,id,'going')}>${I('check')} אגיע</button><button class=${'btn '+(mine==='maybe'?'acc':'soft')} onClick=${()=>rsvp(c,id,'maybe')}>אולי</button>`}
       ${p.lat!=null&&html`<button class="btn soft" onClick=${()=>{ c.close(); c.setPlanDay(String(p.starts_at).slice(0,10)); c.flyTo(p.lon,p.lat); }}>${I('map')} במפה</button><a class="btn soft" href=${gmaps(p.lat,p.lon)} target="_blank" rel="noopener">${I('nav')} ניווט</a>`}</div>
     <div class="box"><h4>מגיעים (${going.length})</h4><${Chips} c=${c} ids=${going} empty="עוד אין אישורים"/>
-      ${['park','black','red','blue'].includes(p.kind)&&going.filter(x=>sk(x)==='snowking').map(x=>html`<p class="sxtag" style="margin-top:8px">🏂 ${first(c.byId[x]?.name||'')} כבר למטה</p>`)}
+      ${['park','black','red','blue'].includes(p.kind)&&going.filter(x=>sk(x)==='snowking').map(x=>html`<p class="sxtag" style="margin-top:8px">🏂 ${short(c.byId[x]?.name||'')} כבר למטה</p>`)}
       ${maybe.length>0&&html`<h4 style="margin-top:12px">אולי (${maybe.length})</h4><${Chips} c=${c} ids=${maybe.map(r=>r.member_id)}/>`}</div>
     <div class="row" style="margin-top:12px"><a class="btn soft" href=${'https://wa.me/?text='+encodeURIComponent(`${k.label}: ${p.title}\nיום ${dp.dow} ${dp.dm} · ${hm(p.starts_at)}${p.ends_at?'–'+hm(p.ends_at):''}${p.place_name?`\n${p.place_name}`:''}${org?`\nמארגן/ת: ${org.name}`:''}${p.note?`\n${p.note}`:''}\n\nמי בא? מאשרים כאן: ${location.origin}${location.pathname}#plans`)} target="_blank" rel="noopener">${I('chat')} שיתוף בוואטסאפ</a><a class="btn soft" href=${gcal(p)} target="_blank" rel="noopener">${I('cal')} יומן גוגל</a><button class="btn soft" onClick=${()=>download(c,'plan.ics',buildICS([p]),'text/calendar')}>${I('download')} יומן אחר (‎.ics)</button></div>
     <div class="row" style="margin-top:14px"><button class="btn soft" onClick=${()=>c.open({type:'planForm',draft:{...p,day:String(p.starts_at).slice(0,10),time:hm(p.starts_at),end:hm(p.ends_at),place_id:p.place_id||'',place_name:p.place_name||'',note:p.note||''}})}>${I('edit')} עריכה</button>
@@ -1429,7 +1453,7 @@ function ConfirmBtn({onConfirm, children}){
 }
 function AvPick({c, value, onChange, multi}){
   return html`<div class="avpick">${c.d.members.map(m=>{ const on=multi?value.includes(m.id):value===m.id;
-    return html`<button type="button" class=${'avp'+(on?' on':'')} aria-pressed=${on} onClick=${()=>onChange(multi?(on?value.filter(x=>x!==m.id):[...value,m.id]):m.id)}><img src=${avatarOf(m)} alt=""/><span>${m.id===c.me.id?'אני':first(m.name)}</span></button>`; })}</div>`;
+    return html`<button type="button" class=${'avp'+(on?' on':'')} aria-pressed=${on} onClick=${()=>onChange(multi?(on?value.filter(x=>x!==m.id):[...value,m.id]):m.id)}><img src=${avatarOf(m)} alt=""/><span>${m.id===c.me.id?'אני':short(m.name)}</span></button>`; })}</div>`;
 }
 function copy(c, text, msg){ try{ navigator.clipboard.writeText(text).then(()=>c.toast(msg||'הועתק'),()=>c.toast('לא הצלחתי להעתיק, סמנו והעתיקו ידנית')); }catch{ c.toast('לא הצלחתי להעתיק'); } }
 
@@ -1452,13 +1476,13 @@ function MemberSheet({c, id}){
         <option value="">אוטומטי לפי השם</option><option value="none">בלי הפתעה</option>
         ${[['captive_baby','תינוק שנשבה'],['dancer','רקדן'],['v2','גרסה 2.0'],['mizrahi','טייס מזרחי'],['brat','ילד רע'],['spy','מרגל'],['pilot_senior','טייס ותיק'],['nvda','מניה יורדת'],['big','אייקון ענק'],['season','עונות'],['religious','כיפה ושבת'],['payall','משלם על כולם'],['snowking','מלך הסנובורד']].map(([v,l])=>html`<option value=${v}>${l}</option>`)}
       </select></div></details>`}
-    ${m.id!==c.me.id&&html`<details class="more"><summary>עדכון התמונה של ${first(m.name)}</summary><div style="margin-top:10px"><${AvatarEditor} id=${m.id} name=${m.name} value=${m.avatar} onChange=${v=>c.run(()=>c.store.setAvatar(m.id,v),'התמונה עודכנה')}/></div></details>`}
+    ${m.id!==c.me.id&&html`<details class="more"><summary>עדכון התמונה של ${short(m.name)}</summary><div style="margin-top:10px"><${AvatarEditor} id=${m.id} name=${m.name} value=${m.avatar} onChange=${v=>c.run(()=>c.store.setAvatar(m.id,v),'התמונה עודכנה')}/></div></details>`}
     ${plans.length>0&&html`<div class="box"><h4>בתוכניות</h4><div class="mini">${plans.slice(0,5).map(p=>{ const dp=dayParts(p.starts_at); return html`<button onClick=${()=>c.open({type:'plan',id:p.id})}><span class="tm">${dp.short} ${dp.dm} · ${hm(p.starts_at)}</span>${p.title}${orgOf(p)===id?html` <span class="tagsm">מארגן/ת</span>`:''}</button>`; })}</div></div>`}
     ${trips.length>0&&html`<div class="box"><h4>נסיעות</h4><div class="mini">${trips.map(t=>html`<button onClick=${()=>c.open({type:'tripForm',draft:t})}>${I((MODES[t.mode]||MODES.car).icon,'sm')}<span class="tm">${dayParts(t.depart_at).dm} · ${hm(t.depart_at)}</span><bdi dir="ltr">${t.code?t.code+' · ':''}${t.from_name||'?'} → ${t.to_name||'?'}</bdi></button>`)}</div></div>`}`;
 }
 function AskLocation({c, m}){
   const [sent,setSent]=useState(false);
-  return html`<button class="btn soft" disabled=${sent} onClick=${()=>c.run(async()=>{ await c.store.requestLocation(m.id); setSent(true); setTimeout(()=>setSent(false),120000); },DEMO?`נשלחה בקשה ל${first(m.name)} (בדמו המיקום יתעדכן לבד)`:`נשלחה התראה ל${first(m.name)}`)}>${I('refresh')} ${sent?'הבקשה נשלחה':'בקשת מיקום עדכני'}</button>`;
+  return html`<button class="btn soft" disabled=${sent} onClick=${()=>c.run(async()=>{ await c.store.requestLocation(m.id); setSent(true); setTimeout(()=>setSent(false),120000); },DEMO?`נשלחה בקשה ל${short(m.name)} (בדמו המיקום יתעדכן לבד)`:`נשלחה התראה ל${short(m.name)}`)}>${I('refresh')} ${sent?'הבקשה נשלחה':'בקשת מיקום עדכני'}</button>`;
 }
 function ClusterSheet({c, ids}){
   const l=c.locOf[ids[0]], near=l&&nearestPlace(c,l.lat,l.lon);
@@ -1655,7 +1679,7 @@ function TripForm({c, draft}){
     <label class="fld"><span>של מי?</span><select id="tf-who" value=${f.member_id} onChange=${e=>set('member_id',e.target.value)}>${c.d.members.map(m=>html`<option value=${m.id}>${m.id===c.me.id?'אני':m.name}</option>`)}</select></label>
     <div class="seg"><button type="button" class=${f.direction==='in'?'on':''} onClick=${()=>set('direction','in')}>הלוך</button><button type="button" class=${f.direction==='out'?'on':''} onClick=${()=>set('direction','out')}>חזור</button></div>
     <div class="kinds k5">${Object.entries(MODES).map(([k,v])=>html`<button type="button" class=${'kind'+(f.mode===k?' on':'')} style="--k:#141518" onClick=${()=>set('mode',k)} aria-pressed=${f.mode===k}>${I(v.icon)}<span>${v.label}</span></button>`)}</div>
-    <label class="fld"><span>${f.mode==='flight'?'מספר טיסה':f.mode==='train'?'מספר רכבת':'פרטים'}</span><input id="tf-code" value=${f.code||''} onInput=${e=>onCode(e.target.value)} placeholder=${(MODES[f.mode]||MODES.car).ph} maxlength="40" dir="auto"/></label>
+    <label class="fld"><span>${f.mode==='flight'?'מספר טיסה':f.mode==='train'?'מספר רכבת':'פרטים'}</span><input id="tf-code" value=${f.code||''} onInput=${e=>onCode(e.target.value)} placeholder=${(MODES[f.mode]||MODES.car).ph} maxlength="40" dir="auto" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off"/></label>
     <div class="two"><label class="fld"><span>מ-</span><input id="tf-from" list="stations" value=${f.from_name||''} onInput=${e=>set('from_name',e.target.value)} dir="auto"/></label><label class="fld"><span>אל</span><input id="tf-to" list="stations" value=${f.to_name||''} onInput=${e=>set('to_name',e.target.value)} dir="auto"/></label></div>
     <datalist id="stations">${PLACES_HINT.map(s=>html`<option value=${s}/>`)}</datalist>
     ${f.mode==='flight'&&fl&&html`<p class=${'lookline'+(fl.ok?' ok':'')}>${fl.busy?html`<span class="spin"></span> מחפש את הטיסה…`:fl.ok?html`${I('check','sm')} <span>נמצא: <bdi dir="ltr">${fl.ok.airline?fl.ok.airline+' · ':''}${fl.ok.from?.city||''} (${fl.ok.from?.iata||'?'}) → ${fl.ok.to?.city||''} (${fl.ok.to?.iata||'?'})</bdi>. את השעות ממלאים מהכרטיס.</span>`:fl.none?'לא מצאנו את הטיסה הזו. אפשר למלא ידנית.':'החיפוש לא זמין כרגע. אפשר למלא ידנית.'}</p>`}
@@ -1688,17 +1712,17 @@ function MoneyScreen({c}){
     ${(()=>{ const rich=c.d.members.find(m=>sk(m.id)==='payall'); return rich&&html`<button class="btn soft big" style="margin:4px 0 10px" onClick=${()=>c.toast('הבקשה הועברה למחלקת הכספים של אנבידיה 📨')}>${first(rich.name)} משלם על כולם</button>`; })()}
     <div class="stats"><div class="stat"><small>הקבוצה הוציאה</small><b>${eur(total)}</b></div><div class="stat"><small>החלק שלך</small><b>${eur(myShare)}</b></div></div>
     <div class="seg"><button class=${tab==='list'?'on':''} onClick=${()=>setTab('list')}>הוצאות</button><button class=${tab==='bal'?'on':''} onClick=${()=>setTab('bal')}>מאזנים</button><button class=${tab==='settle'?'on':''} onClick=${()=>setTab('settle')}>סגירה</button><button class=${tab==='sum'?'on':''} onClick=${()=>setTab('sum')}>סיכום</button></div>
-    ${tab==='list'&&html`<div class="elist">${exps.map(e=>{ const m=c.byId[e.paid_by]; const ec=ECATS[e.category]||ECATS.other; return html`<button class="erow" onClick=${()=>c.open({type:'expense',id:e.id})}><img src=${avatarOf(m)} alt=""/><span class="em"><b>${e.title}</b><small>${e._p?html`<span class="pend">${I('clock','sm')} ממתין</span> · `:''}${ec[0]} · ${m?(m.id===c.me.id?'אני':first(m.name)):'?'} שילם/ה · מתחלק על ${(e.split_among||[]).length}</small></span><span class="amt">${e.currency==='ILS'?'₪'+fmt(e.amount):eur(e.amount)}</span></button>`; })}
+    ${tab==='list'&&html`<div class="elist">${exps.map(e=>{ const m=c.byId[e.paid_by]; const ec=ECATS[e.category]||ECATS.other; return html`<button class="erow" onClick=${()=>c.open({type:'expense',id:e.id})}><img src=${avatarOf(m)} alt=""/><span class="em"><b>${e.title}</b><small>${e._p?html`<span class="pend">${I('clock','sm')} ממתין</span> · `:''}${ec[0]} · ${m?(m.id===c.me.id?'אני':short(m.name)):'?'} שילם/ה · מתחלק על ${(e.split_among||[]).length}</small></span><span class="amt">${e.currency==='ILS'?'₪'+fmt(e.amount):eur(e.amount)}</span></button>`; })}
       ${!exps.length&&html`<div class="empty">${I('euro','xl')}<b>עוד אין הוצאות</b><p>מוסיפים הוצאה, והחלוקה מחושבת אוטומטית.</p></div>`}</div>`}
     ${tab==='bal'&&html`<div class="elist">${c.d.members.slice().sort((a,b)=>(bal[b.id]||0)-(bal[a.id]||0)).map(m=>{ const v=bal[m.id]||0, w=Math.abs(v)/max*100;
-      return html`<div class="brow"><div><img src=${avatarOf(m)} alt=""/>${m.id===c.me.id?'אני':first(m.name)}</div><div class="bbar">${v>0.009?html`<i class="p" style=${`width:${w}%`}></i>`:v<-0.009?html`<i class="n" style=${`width:${w}%`}></i>`:null}</div><span class="amt">${v>=0?'+':'−'}${eur(Math.abs(v))}</span></div>`; })}
+      return html`<div class="brow"><div><img src=${avatarOf(m)} alt=""/>${m.id===c.me.id?'אני':short(m.name)}</div><div class="bbar">${v>0.009?html`<i class="p" style=${`width:${w}%`}></i>`:v<-0.009?html`<i class="n" style=${`width:${w}%`}></i>`:null}</div><span class="amt">${v>=0?'+':'−'}${eur(Math.abs(v))}</span></div>`; })}
       <p class="mut" style="font-size:13px">ימין = חייבים לו/ה, שמאל = צריך/ה להחזיר. שקלים מומרים לפי ₪${fmt(c.eurIls)} ליורו.</p></div>`}
     ${tab==='settle'&&html`<div class="elist">${plan.length? plan.map(x=>{ const a=c.byId[x.from], b=c.byId[x.to];
-      return html`<div class="srow"><img src=${avatarOf(a)} alt=""/><span class="arrow">${I('arrow','sm')}</span><img src=${avatarOf(b)} alt=""/><span class="who"><b>${a?(a.id===c.me.id?'אני':first(a.name)):'?'}</b><small>${a&&a.id===c.me.id?'מעביר/ה':'מעביר/ה'} ${b&&b.id===c.me.id?'לי':'ל'+(b?first(b.name):'?')}</small></span><span class="amt">${eur(x.amount)}</span>
+      return html`<div class="srow"><img src=${avatarOf(a)} alt=""/><span class="arrow">${I('arrow','sm')}</span><img src=${avatarOf(b)} alt=""/><span class="who"><b>${a?(a.id===c.me.id?'אני':short(a.name)):'?'}</b><small>${a&&a.id===c.me.id?'מעביר/ה':'מעביר/ה'} ${b&&b.id===c.me.id?'לי':'ל'+(b?short(b.name):'?')}</small></span><span class="amt">${eur(x.amount)}</span>
         <button class="btn soft" onClick=${()=>c.run(()=>c.store.save('settlements',{from_member:x.from,to_member:x.to,amount:x.amount}),'סומן כשולם')}>שולם</button></div>`; })
       : html`<div class="empty">${I('check','xl')}<b>כולם מאוזנים</b><p>אין העברות פתוחות.</p></div>`}
       ${plan.length>0&&html`<p class="mut" style="font-size:13px">זה המספר הקטן ביותר של העברות שסוגר את כל החובות.</p>`}
-      ${c.d.settlements.length>0&&html`<div class="box"><h4>העברות שסומנו</h4><div class="mini">${c.d.settlements.map(s=>html`<div class="row" style="justify-content:space-between"><span>${first(c.byId[s.from_member]?.name)} ← ${first(c.byId[s.to_member]?.name)} · ${eur(s.amount)}</span>${canDel(c,'settlements',s)&&html`<button class="btn soft" style="min-height:34px" onClick=${()=>c.run(()=>c.store.remove('settlements',s),'בוטל')}>ביטול</button>`}</div>`)}</div></div>`}
+      ${c.d.settlements.length>0&&html`<div class="box"><h4>העברות שסומנו</h4><div class="mini">${c.d.settlements.map(s=>html`<div class="row" style="justify-content:space-between"><span>${short(c.byId[s.from_member]?.name)} ← ${short(c.byId[s.to_member]?.name)} · ${eur(s.amount)}</span>${canDel(c,'settlements',s)&&html`<button class="btn soft" style="min-height:34px" onClick=${()=>c.run(()=>c.store.remove('settlements',s),'בוטל')}>ביטול</button>`}</div>`)}</div></div>`}
     </div>`}
     ${tab==='sum'&&html`<${MoneySummary} c=${c} bal=${bal} plan=${plan} toEur=${toEur} total=${total}/>`}
   </section>`;
@@ -1713,7 +1737,7 @@ function MoneySummary({c, bal, plan, toEur, total}){
   return html`<div class="elist">
     <div class="box"><h4>לפי קטגוריה</h4>${cats.map(([k,v])=>html`<div class="crow"><span>${I(ECATS[k][1],'sm')} ${ECATS[k][0]}</span><div class="cbar"><i style=${`width:${v/cmax*100}%`}></i></div><span class="amt">${eur(v)}</span></div>`)}</div>
     <div class="box"><h4>לפי אדם</h4><table class="sumt"><thead><tr><th>שם</th><th>שילם</th><th>החלק שלו</th><th>מאזן</th></tr></thead>
-      <tbody>${rows.map(m=>{ const b=bal[m.id]||0; return html`<tr><td>${m.id===c.me.id?'אני':first(m.name)}</td><td class="num">${eur(paid[m.id])}</td><td class="num">${eur(share[m.id])}</td><td class=${'num '+(b<-0.009?'neg':'')}>${b>=0?'+':'−'}${eur(Math.abs(b))}</td></tr>`; })}</tbody></table>
+      <tbody>${rows.map(m=>{ const b=bal[m.id]||0; return html`<tr><td>${m.id===c.me.id?'אני':short(m.name)}</td><td class="num">${eur(paid[m.id])}</td><td class="num">${eur(share[m.id])}</td><td class=${'num '+(b<-0.009?'neg':'')}>${b>=0?'+':'−'}${eur(Math.abs(b))}</td></tr>`; })}</tbody></table>
       <p class="mut" style="font-size:12.5px;margin:8px 0 0">המאזן כולל העברות שסומנו כשולמו.</p></div>
     <button class="btn soft" onClick=${()=>copy(c,text(),'הסיכום הועתק. אפשר להדביק בקבוצה')}>${I('link')} העתקת סיכום לוואטסאפ</button>
   </div>`;
@@ -1773,7 +1797,7 @@ function NotesView({c}){
     ${notes.length?html`<div class="notes">${notes.map(n=>{ const pl=c.placeById[n.place_id], by=c.byId[n.created_by];
       return html`<article class=${'note'+(n.pinned?' pinned':'')}><div class="note-h"><h3>${n.title}</h3><button class="ib sm" onClick=${()=>c.open({type:'noteForm',draft:n})} aria-label="עריכה">${I('edit','sm')}</button></div>
         ${pl&&html`<button class="tagbtn" onClick=${()=>c.open({type:'place',id:pl.id})}>${I((CATS[pl.category]||CATS.other).icon,'sm')} ${pl.name}</button>`}
-        <p class="nbody">${linkify(n.body)}</p><small class="mut">${by?first(by.name)+' · ':''}עודכן ${ago(n.updated_at||n.created_at)}</small></article>`; })}</div>`
+        <p class="nbody">${linkify(n.body)}</p><small class="mut">${by?short(by.name)+' · ':''}עודכן ${ago(n.updated_at||n.created_at)}</small></article>`; })}</div>`
       :html`<div class="empty">${I('note','xl')}<b>עוד אין מידע</b><p>למשל: קוד לדלת, סיסמת וויפי, מי ישן באיזה חדר.</p></div>`}
   </div>`;
 }
@@ -1804,7 +1828,7 @@ function ListsView({c}){
         ${items.map(t=>{ const a=c.byId[t.assignee]; return html`<div class=${'task'+(t.done?' done':'')}>
           <button class="chk" aria-pressed=${t.done} aria-label=${t.done?'סימון כלא בוצע':'סימון כבוצע'} onClick=${()=>upd(t,{done:!t.done})}>${t.done?I('check','sm'):null}</button>
           <span class="tt">${t.title}${t._p?html` <span class="pend">${I('clock','sm')}</span>`:''}</span>
-          ${a?html`<button class="asg" onClick=${()=>a.id===c.me.id?upd(t,{assignee:null}):c.open({type:'member',id:a.id})} aria-label=${a.id===c.me.id?'ביטול':a.name}><img src=${avatarOf(a)} alt=""/>${a.id===c.me.id?'אני':first(a.name)}</button>`
+          ${a?html`<button class="asg" onClick=${()=>a.id===c.me.id?upd(t,{assignee:null}):c.open({type:'member',id:a.id})} aria-label=${a.id===c.me.id?'ביטול':a.name}><img src=${avatarOf(a)} alt=""/>${a.id===c.me.id?'אני':short(a.name)}</button>`
             :html`<button class="btn soft take" onClick=${()=>upd(t,{assignee:c.me.id})}>אביא</button>`}
           <button class="ib sm" onClick=${()=>c.run(()=>c.store.remove('tasks',t))} aria-label="מחיקה">${I('x','sm')}</button></div>`; })}
         <form class="addrow" onSubmit=${e=>add(name,e)}><input value=${txt[name]||''} onInput=${e=>setTxt({...txt,[name]:e.target.value})} placeholder="פריט חדש" maxlength="120" aria-label=${'פריט חדש ל'+name}/><button class="btn soft" aria-label="הוספה">${I('plus')}</button></form>
@@ -1947,7 +1971,7 @@ function AdminSheet({c}){
   return html`${pend.length>0&&html`<div class="box pendbox" id="pendbox"><h4>${I('users','sm')} מחכים לאישור (${pend.length})</h4>
       <p class="hint" style="margin-top:0">אשרו רק מי שאתם מכירים. עד האישור הם לא רואים כלום.</p>
       ${pend.map(m=>html`<div class="pendrow"><img src=${avatarOf(m)} alt=""/><b>${m.name}</b>
-        <button class="btn acc" onClick=${()=>c.run(()=>c.store.approve(m.id),`${first(m.name)} אושר/ה`)}>אישור</button>
+        <button class="btn acc" onClick=${()=>c.run(()=>c.store.approve(m.id),`${short(m.name)} אושר/ה`)}>אישור</button>
         <${ConfirmBtn} onConfirm=${()=>c.run(()=>c.store.removeMember(m.id),'הבקשה נדחתה')}>דחייה<//></div>`)}</div>`}
     <${SystemCheck} c=${c}/>
     <div class="box"><h4>קישור הזמנה</h4><div class="kv"><code>${invite}</code><button class="btn soft" onClick=${()=>copy(c,invite,'הקישור הועתק')}>העתק</button></div>
@@ -2045,7 +2069,7 @@ function OtWizard({c, os, setOs, otLink, cfg, prec, setPrec}){
     {t:'מדליקים מתג אחד ב-OwnTracks', b:html`${ios?html`<ol class="steps"><li>ב-OwnTracks פותחים את <b dir="ltr">Settings</b>.</li><li>גוללים עד הסוף למטה ולוחצים <b dir="ltr">Remote control</b>.</li><li>בראש המסך, בקטע <b dir="ltr">From Device</b>, מדליקים את המתג הראשון ומאשרים:</li></ol>`
         :html`<p>ב-OwnTracks פותחים את <b dir="ltr">Settings</b> ומחפשים את המתג הזה (אם לא רואים, הוא בתוך <b dir="ltr">Remote control</b>). מדליקים ומאשרים:</p>`}
       ${otToggle('Allow external configuration')}
-      <p class="hint">רק המתג הזה. לא נוגעים בקטע <span dir="ltr">From Endpoint</span> שמתחתיו (<span dir="ltr">cmd</span>, <span dir="ltr">remoteConfiguration</span>). אחרי ההדלקה קופץ חלון אישור: מאשרים, ובודקים שהמתג נשאר ירוק. בלי זה OwnTracks מציג "configuration not allowed".</p>`},
+      <p class="hint">רק המתג הזה, ושאר ההגדרות נשארות כמו שהן. אם קופץ חלון אישור, מאשרים ובודקים שהמתג נשאר ירוק.</p>`},
     {t:'בוחרים דיוק ומתחברים', b:html`<${BattChoice} ios=${ios} prec=${prec} setPrec=${setPrec}/><p>לוחצים על הכפתור. OwnTracks ייפתח עם ההגדרות שלנו, ומאשרים בו (<span dir="ltr">Continue / OK</span>). אפשר לחזור לכאן ולשנות בחירה בכל רגע.</p>`,
       a:otLink?html`<a class="btn acc big" href=${otLink}>${I('link')} חיבור OwnTracks</a>`:html`<button class="btn acc big" disabled aria-busy="true"><span class="spin"></span> מכין את החיבור…</button>`},
     {t:ios?'מיקום "תמיד"':'מיקום "כל הזמן" וסוללה', b:ios?html`<p>ב<b>הגדרות של האייפון</b> (לא בתוך OwnTracks): גוללים ל-<b>OwnTracks</b> ← <b>מיקום</b> ← בוחרים <b>"תמיד"</b> ומדליקים <b>"מיקום מדויק"</b>. באותו מסך מדליקים <b>"רענון ברקע"</b>.</p><span class="enline" dir="ltr">Settings › OwnTracks › Location › Always + Precise · Background App Refresh</span>`
@@ -2151,19 +2175,19 @@ function OfflineMapBox({c, inline}){
 
 // the 4 things each person sets up once; the yellow bar and the guide use the same list
 const setupState = c => { const l=c.locOf[c.me.id];
-  return {home:isStandalone(), loc:!!l||c.geoOk, map:!DEMO&&!GOOGLE?!!$ls.get('offlineMap',null):true, ot:otOn(c.me,l)}; };
+  return {home:isStandalone(), loc:!!l||c.geoOk, map:!!$ls.get('pushOn',false)||!c.d.app_settings[0]?.vapid_public||!pushSupported()&&!/iP(hone|ad|od)/.test(navigator.userAgent), ot:otOn(c.me,l)}; };
 function Welcome({c}){
   const ios=/iP(hone|ad|od)/.test(navigator.userAgent), standalone=matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
   const l=c.locOf[c.me.id];
   const steps=[
     {done:standalone,t:'מוסיפים למסך הבית',btn:['הוספה למסך הבית',()=>c.install()],d:ios?'כך פטיש בשלג נפתח כמו אפליקציה, במסך מלא, ועובד גם בלי קליטה. הכפתור מראה בדיוק איפה ללחוץ.':'כך פטיש בשלג נפתח כמו אפליקציה, במסך מלא, ועובד גם בלי קליטה. לחיצה על הכפתור ואישור, וזהו.'},
-    {done:!!l||c.geoOk,t:'משתפים מיקום',d:'כדי שהחבר׳ה יראו איפה אתם על המפה. אפשר להפסיק את השיתוף בכל רגע מהכפתור "משתף" על המפה.',btn:['שיתוף מיקום',()=>c.locateMe()]},
-    {done:!!$ls.get('offlineMap',null),t:'שומרים את המפה לשימוש בלי קליטה',d:'על ההר הקליטה משתנה. לחיצה אחת שומרת בטלפון את המפה והמסלולים (כ-10MB, עדיף ב-Wi-Fi). כל השאר, תוכניות, הוצאות והודעות, נשמר ונשלח לבד כשהקליטה חוזרת.',btn:null,extra:DEMO||GOOGLE?null:'map'},
     {done:otOn(c.me,l),must:true,t:'OwnTracks: מיקום גם כשהטלפון בכיס',d:'זה השלב הכי חשוב. בלי OwnTracks החבר׳ה רואים אותך רק ברגעים שהאתר פתוח אצלך על המסך, כלומר כמעט אף פעם. אפליקציה חינמית וקטנה, הגדרה של שתי דקות, פעם אחת.',btn:['חיבור OwnTracks',()=>c.open({type:'owntracks'})]},
     {done:!!$ls.get('pushOn',false)||(typeof Notification!=='undefined'&&Notification.permission==='granted'&&!!$ls.get('pushOn',false)),t:'התראות',
       d:!c.d.app_settings[0]?.vapid_public?'עוד לא הופעלו בקבוצה. אפשר לדלג.':!pushSupported()?(ios&&!standalone?'באייפון התראות עובדות רק מהאייקון במסך הבית. אחרי שמוסיפים (שלב 1), פותחים משם וחוזרים לשלב הזה.':'הדפדפן הזה לא תומך בהתראות. אפשר לדלג.'):'תזכורת חצי שעה לפני תוכנית שאישרת, תוכנית חדשה, ובקשות מיקום מחברים.',
       btn:c.d.app_settings[0]?.vapid_public&&pushSupported()?['הפעלת התראות',()=>c.run(()=>enablePush(c),'ההתראות הופעלו')]:null},
+    {done:!!l||c.geoOk,t:'מאשרים מיקום גם באתר',d:'כדי שכפתור "המיקום שלי" והמצפן יעבדו כשהאתר פתוח. כשהטלפון שואל, בוחרים "אישור". אפשר להפסיק לשתף בכל רגע מהכפתור "משתף" על המפה.',btn:['אישור מיקום',()=>c.locateMe()]},
     {done:!!$ls.get('toured',false),t:'סיור קצר באפליקציה',d:'דקה אחת: מה יש בכל מסך ואיפה כל דבר.',btn:['התחלת הסיור',()=>{ c.close(); c.setView('map'); setTimeout(()=>c.setTour(0),250); }]},
+    {done:!!$ls.get('offlineMap',null),opt:true,t:'לפני הטיסה: שומרים את המפה לשימוש בלי קליטה',d:'על ההר הקליטה משתנה. לחיצה אחת שומרת בטלפון את המפה והמסלולים (כ-10MB, עדיף ב-Wi-Fi). כל השאר, תוכניות, הוצאות והודעות, נשמר ונשלח לבד כשהקליטה חוזרת.',btn:null,extra:DEMO||GOOGLE?null:'map'},
     {done:!!$ls.get('agentSeen',false),opt:true,t:'רשות: עוזר AI שעובד בשבילך',d:'אפשר לחבר את ChatGPT, Claude או עוזר AI אחר, והוא יעשה בשמך דברים באפליקציה: ירשום הוצאה, יאשר הגעה לתוכנית, יגיד לך מי איפה. מעתיקים הודעה אחת ומדביקים בצ׳אט עם העוזר.',btn:['חיבור עוזר AI',()=>{ $ls.set('agentSeen',true); c.open({type:'profile',focus:'agentbox'}); }]}
   ];
   return html`<p style="margin-top:0">כמה דברים קטנים, ואתם מוכנים לטיסה.</p>
@@ -2179,7 +2203,7 @@ const TOUR=[
   {view:'map',sel:'.sharepill',t:'שיתוף מיקום',d:'כאן רואים אם אתה משתף, ואפשר לעצור את השיתוף לזמן מה.'},
   {view:'map',sel:'.fab.acc',t:'הוספה',d:'מכאן מוסיפים הכול: תוכנית, מקום על המפה, טיסה או רכבת, הוצאה.'},
   {view:'plans',sel:'.tabs button:nth-child(2)',t:'תוכניות',d:'מה עושים ומתי, יום אחרי יום. לוחצים "אגיע" כדי שכולם יידעו מי בא.'},
-  {view:'trips',sel:'.tabs button:nth-child(3)',t:'הגעות',d:'הטיסות והרכבות של כולם. מקלידים מספר טיסה, והשאר מתמלא לבד.'},
+  {view:'trips',sel:'.tabs button:nth-child(3)',t:'הגעות',d:'הטיסות והרכבות של כולם. מקלידים מספר טיסה, והמסלול וחברת התעופה מתמלאים לבד.'},
   {view:'money',sel:'.tabs button:nth-child(4)',t:'כסף',d:'רושמים מי שילם על מה. האפליקציה מחשבת מי חייב למי, בלי אקסלים.'},
   {view:'board',sel:'.tabs button:nth-child(5)',t:'לוח',d:'מידע חשוב (קודים, כתובות), רשימות "מי מביא מה" וצ׳אט של הקבוצה.'},
   {view:'map',sel:'.me-btn',t:'הגדרות',d:'התמונה והשם שלך, OwnTracks, התראות ומדריך ההתחלה. זהו, אתם מוכנים!'}];
@@ -2224,7 +2248,7 @@ function SheetHost({c, sheet}){
 // waiting for the organizer: checks every few seconds and lets you in by itself
 function Pending({store}){
   const [nm,setNm]=useState('');
-  useEffect(()=>{ let t; const tick=async()=>{ try{ const st=await store.status(); if(st?.name) setNm(st.name); if(st?.approved){ location.reload(); return; } if(!st){ location.reload(); return; } }catch{} t=setTimeout(tick,5000); };
+  useEffect(()=>{ let t; const tick=async()=>{ try{ const st=await store.status(); if(st?.name) setNm(st.name); if(st?.approved){ location.reload(); return; } if(!st){ sessionStorage.setItem('rejected','1'); location.reload(); return; } }catch{} t=setTimeout(tick,5000); };
     tick(); const v=()=>{ if(!document.hidden){ clearTimeout(t); tick(); } }; document.addEventListener('visibilitychange',v); return ()=>{ clearTimeout(t); document.removeEventListener('visibilitychange',v); }; },[]);
   return html`<div class="join"><img class="logo-big" src="icon-192.png" alt=""/><h1>הבקשה נשלחה ⏳</h1>
     <div class="jcard"><p style="margin-top:0">${nm?html`<b>${nm}</b>, `:''}המארגן קיבל התראה וצריך לאשר אותך. ברגע שיאשר, נכנסים לבד, אין צורך לעשות כלום.</p>
@@ -2259,8 +2283,9 @@ function Join({store, onDone, noInvite}){
   const go=async ev=>{ ev.preventDefault(); if(!name.trim()) return setErr('צריך למלא שם'); setBusy(true); setErr('');
     // same name already in the group: usually the same person on a second browser or phone. Ask once before making a twin.
     if(!dup && store.nameTaken){ try{ if(await store.nameTaken(name.trim())){ setDup(true); setBusy(false); return; } }catch{} }
-    try{ const r=await store.join(name.trim(),av); onDone(false, r?.pending); }catch(x){ setErr(/invite|code/i.test(x.message)?'קישור ההזמנה לא תקין. בקשו קישור חדש מהקבוצה.':heErr(String(x.message||x))); setBusy(false); } };
-  return html`<div class="join"><img class="logo-big" src="icon-192.png" alt=""/><h1>ברוכים הבאים</h1><p>${C.APP_SUB} · סנט אנטון · <bdi dir="ltr">${s.dm}–${e.dm}</bdi></p>
+    try{ sessionStorage.removeItem('rejected'); const r=await store.join(name.trim(),av); onDone(false, r?.pending); }catch(x){ setErr(/invite|code/i.test(x.message)?'קישור ההזמנה לא תקין. בקשו קישור חדש מהקבוצה.':heErr(String(x.message||x))); setBusy(false); } };
+  const rejected=sessionStorage.getItem('rejected')==='1';
+  return html`<div class="join"><img class="logo-big" src="icon-192.png" alt=""/>${rejected&&html`<p class="jnote">המארגן לא אישר את הבקשה. אם זו טעות, דברו איתו ונסו שוב.</p>`}<h1>ברוכים הבאים</h1><p>${C.APP_SUB} · סנט אנטון · <bdi dir="ltr">${s.dm}–${e.dm}</bdi></p>
     <form class="jcard" onSubmit=${go}>
       <label class="fld"><span>שם</span><input id="join-name" value=${name} onInput=${e=>{ setName(e.target.value); setDup(false); }} maxlength="40" autocomplete="name" placeholder="שם פרטי ומשפחה"/></label>
       <div class="fld"><span>תמונה</span><${AvatarEditor} id="new" name=${name} value=${av} onChange=${setAv}/></div>
@@ -2289,7 +2314,7 @@ function App({store}){
   const [boardSeg,setBoardSegS]=useState(()=>location.hash==='#chat'?'chat':$ls.get('boardSeg','info'));
   const setBoardSeg=v=>{ setBoardSegS(v); $ls.set('boardSeg',v); };
   const [planMode,setPlanMode]=useState(false); const [glFail,setGlFail]=useState(false);
-  const [follow,setFollow]=useState('off'), [bearing,setBearing]=useState(0), [tour,setTour]=useState(null);
+  const [follow,setFollow]=useState('off'), [bearing,setBearing]=useState(0), [tour,setTour]=useState(null), [zoom,setZoom]=useState(15);
   const [planTime,setPlanTime]=useState(()=>{ const n=new Date(); return Math.min(1425,Math.max(420,Math.round((n.getHours()*60+n.getMinutes())/15)*15)); });
   const [sheet,setSheet]=useState(null); const [pick,setPick]=useState(null); const [toastMsg,setToastMsg]=useState(null);
   const [filters,setFiltersS]=useState(()=>$ls.get('filters2',{people:true,plans:true,night:true,food:false,lodging:true,ski:true,transport:false}));
@@ -2316,7 +2341,7 @@ function App({store}){
   useEffect(()=>{ navigator.permissions?.query({name:'geolocation'}).then(r=>{ if(r.state==='granted') setGeoOk(true); }).catch(()=>{}); },[]);
 
   const me=d.members.find(m=>m.id===store.meId);
-  const byId=useMemo(()=>Object.fromEntries(d.members.map(m=>[m.id,m])),[d.members]);
+  const byId=useMemo(()=>{ markDupFirsts(d.members); return Object.fromEntries(d.members.map(m=>[m.id,m])); },[d.members]);
   const locOf=useMemo(()=>Object.fromEntries(d.locations.map(l=>[l.member_id,l])),[d.locations]);
   const placeById=useMemo(()=>Object.fromEntries(d.places.map(p=>[p.id,p])),[d.places]);
   const eurIls=rate||$ls.get('rate',null)?.v||Number(d.app_settings[0]?.eur_ils)||3.8;
@@ -2409,7 +2434,7 @@ function App({store}){
   if(!me) return html`<${Splash} msg=${store.s.meta.loaded&&phase==='ready'?'הפרופיל שלך כבר לא בקבוצה. בקשו מהמארגן קישור הזמנה.':undefined}/>`;
 
   const c={d,me,pendingList,store,view,setView,open:setSheet,close:()=>setSheet(null),toast,run,mapApi,pick,startPick,cancelPick,confirmPick,flyTo,filters,setFilters,lodgeF,setLodgeF,
-    install,setGuide,glFail,setGlFail,follow,setFollow,bearing,setBearing,locateTap,resetNorth,tour,setTour,eurIls,rateLive:!!rate,byId,locOf,placeById,days,planDay,setPlanDay,locateMe,geoOk,markSeen,pois,peopleOpen,setPeopleOpen,planMode,setPlanMode,planTime,setPlanTime,boardSeg,setBoardSeg};
+    install,setGuide,glFail,setGlFail,follow,setFollow,bearing,setBearing,zoom,setZoom,locateTap,resetNorth,tour,setTour,eurIls,rateLive:!!rate,byId,locOf,placeById,days,planDay,setPlanDay,locateMe,geoOk,markSeen,pois,peopleOpen,setPeopleOpen,planMode,setPlanMode,planTime,setPlanTime,boardSeg,setBoardSeg};
   const live=d.locations.filter(l=>fresh(l.updated_at)==='live' && byId[l.member_id]?.sharing!==false).length;
   const unread=d.messages.filter(m=>m.member_id!==me.id && new Date(m.created_at).getTime()>chatSeen).length; c.unread=unread;
   const net=store.s.meta;

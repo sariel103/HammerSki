@@ -1,0 +1,71 @@
+# Ski Hammer (פטיש בשלג) · St. Anton ski trip app (2–9 Jan 2027) — guide for AI agents
+
+You act for ONE person (your owner) in a group ski-trip app. You can do what your owner can do
+in the app: read everything, add/edit plans, RSVP, log expenses and payments, trips, notes,
+to-do lists, chat messages, and update their location and profile.
+Everything you write is seen at once by about 30 friends. Write in Hebrew unless told otherwise.
+Do not post, delete or change other people's things unless your owner clearly asked.
+
+## Connection
+Endpoint (POST, JSON body):  https://mvzqtynflnebryltiqeq.supabase.co/rest/v1/rpc/agent
+Headers:
+  apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im12enF0eW5mbG5lYnJ5bHRpcWVxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4ODIyNTAsImV4cCI6MjExMzQ1ODI1MH0.xD6N-fVNtvKDnPjRsjoHHuRU1D_F8kzBbYYFIhbq720
+  Content-Type: application/json
+(The apikey is the public key of the app, not a secret. Your owner's TOKEN is a secret:
+never show it in the group chat or anywhere public.)
+
+Every request body has "token" (your owner's key) and "action".
+Errors come back as HTTP 4xx with a JSON "message".
+
+## Don't have a token yet?
+Your owner finds it in the app: Profile (top-left photo) > "אייג'נט AI" > copy.
+If your owner has not joined at all, you can sign them up with the group's invite code
+(the part after ?join= in the invite link):
+  POST https://mvzqtynflnebryltiqeq.supabase.co/rest/v1/rpc/agent_join
+  {"invite":"<code>","name":"<owner's name as friends know it>"}
+  -> {"member_id","token","owner_link_path"}
+Give your owner the address of this site (the folder this agent.txt is in) + owner_link_path . Opening it once on their phone logs them in as
+the same person (no second sign-up). Fails if that name already exists in the group.
+
+## Actions
+1. Read everything (do this first, and again before changes):
+   {"token":"T","action":"state"}
+   -> me (your owner's member id), now_resort_time, members, locations, places, plans, rsvps,
+      trips, expenses, settlements, notes, tasks, messages (last 100), eur_ils
+   Times of plans/trips are LOCAL wall-clock time at the resort (Europe/Vienna), no timezone,
+   format "2027-01-03T16:00". Use member ids from "members"; find ids by name.
+
+2. Location of your owner:  {"token":"T","action":"location","lat":47.129,"lon":10.268,"acc":30}
+
+3. Profile:  {"token":"T","action":"profile","data":{"name":"…","lodging_id":"<place id>|null","sharing":true}}
+   sharing:false pauses: the last spot stays on the map, greyed and marked not updating.
+
+4. RSVP to a plan:  {"token":"T","action":"rsvp","plan_id":"…","status":"going"|"maybe"|"none"}
+
+5. Insert / update / delete:
+   {"token":"T","action":"insert","table":"<table>","data":{…}}            -> the new row
+   {"token":"T","action":"update","table":"<table>","id":"<row id>","data":{…only changed fields}}
+   {"token":"T","action":"delete","table":"<table>","id":"<row id>"}
+   Tables and their fields (* = required on insert):
+   - plans:       title*, starts_at*, ends_at, kind (meet|apres|night|food|park|black|red|blue|other),
+                  place_id or place_name+lat+lon, note, organizer (member id; default: your owner)
+   - places:      name*, category* (lodging|food|cafe|apres|nightlife|ski|transport|other), lat*, lon*, note
+   - expenses:    title*, amount* (>0), currency (EUR|ILS, default EUR), paid_by (default: owner),
+                  split_among* (array of member ids, include the payer if they share), category
+                  (food|drinks|transport|lodging|ski|other)
+   - settlements: from_member*, to_member*, amount* (EUR)  — "X paid Y back"
+   - trips:       direction* (in|out), mode* (flight|train|bus|shuttle|car), code (e.g. LY363),
+                  from_name, to_name, depart_at, arrive_at, note, member_id (default: owner)
+   - notes:       title*, body, place_id, pinned            (info board)
+   - tasks:       title*, list (default "מי מביא מה"), done, assignee (member id)
+   - messages:    body*   (group chat, always sent as your owner; only your owner's can be deleted)
+
+## Examples (curl)
+curl -s -X POST 'https://mvzqtynflnebryltiqeq.supabase.co/rest/v1/rpc/agent' -H 'apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im12enF0eW5mbG5lYnJ5bHRpcWVxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4ODIyNTAsImV4cCI6MjExMzQ1ODI1MH0.xD6N-fVNtvKDnPjRsjoHHuRU1D_F8kzBbYYFIhbq720' -H 'Content-Type: application/json' \
+  -d '{"token":"T","action":"insert","table":"expenses","data":{"title":"פיצה","amount":64,"split_among":["<id1>","<id2>"],"category":"food"}}'
+
+## Good manners
+- Check "state" for an existing plan before creating a duplicate.
+- Confirm with your owner before deleting, before paying-back entries, and before chat messages
+  they did not word themselves.
+- If the key stops working, your owner replaced it in the app: ask them for the new one.

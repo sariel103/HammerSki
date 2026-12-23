@@ -1,5 +1,8 @@
-const s=document.getElementById('s'), errs=[]; document.addEventListener('securitypolicyviolation',e=>{ errs.push('CSP '+e.violatedDirective+' '+e.blockedURI); s.textContent+=' | '+errs.at(-1); });
-maplibregl.setRTLTextPlugin(new URL('lib/rtl-text-0.3.0.js',document.baseURI).href,false).then(()=>s.textContent+=' | rtl ok').catch(e=>s.textContent+=' | rtl '+e);
-const m=new maplibregl.Map({container:'m',style:'https://tiles.openfreemap.org/styles/liberty',center:[10.262,47.13],zoom:13.4,attributionControl:{compact:true}});
-m.on('error',e=>s.textContent+=' | ERR '+(e.error?.message||e)); m.on('load',()=>{ m.addSource('pistes',{type:'raster',tiles:['https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png'],tileSize:256,maxzoom:18}); m.addLayer({id:'pistes',type:'raster',source:'pistes'});
- m.addSource('h',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[10.262,47.133]}}}); s.textContent+=' | loaded v'+maplibregl.getVersion(); m.once('idle',()=>s.textContent+=' | idle, layers '+m.getStyle().layers.length); });
+const s=document.getElementById('s'), out=[]; const say=x=>{ out.push(x); s.innerHTML=''; out.forEach(o=>{ const d=document.createElement('div'); d.textContent=o; s.append(d); }); };
+document.addEventListener('securitypolicyviolation',e=>say('CSP BLOCKED '+e.violatedDirective+' '+e.blockedURI));
+say('webgl: '+!!(document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl')));
+maplibregl.setRTLTextPlugin(new URL('lib/rtl-text-0.3.0.js',document.baseURI).href,false).then(()=>say('rtl ok')).catch(e=>say('rtl '+e));
+(async()=>{ const T='https://tiles.openfreemap.org'; const st=await (await fetch(T+'/styles/liberty')).json(); say('style ok, layers '+st.layers.length);
+ const tj=await (await fetch(st.sources.openmaptiles.url)).json(); const x=8658,y=5753; const t=tj.tiles[0].replace('{z}',14).replace('{x}',x).replace('{y}',y);
+ for(const u of [t,st.sprite+'.json',st.sprite+'@2x.png',st.glyphs.replace('{fontstack}','Noto Sans Regular').replace('{range}','0-255'),'https://tiles.opensnowmap.org/pistes/14/8658/5753.png']){ try{ const r=await fetch(u); say(r.status+' '+(await r.arrayBuffer()).byteLength+'b '+u.slice(8,90)); }catch(e){ say('FAIL '+u.slice(8,90)+' '+e.message); } }
+ say('done'); })().catch(e=>say('ERR '+e.message));

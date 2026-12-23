@@ -1,0 +1,1 @@
+preact + htm (MIT / Apache-2.0) · supabase-js (MIT) · maplibre-gl (BSD-3-Clause) · mapbox-gl-rtl-text (BSD-2-Clause) · Heebo font (SIL OFL 1.1)

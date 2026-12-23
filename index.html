@@ -2,6 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ugz27anwQ+w/Yx+4hsNewtnFYRH4VcBh4wcPdQqtxeQ=' 'sha256-x+k9SAkgEf34GL4GZmn4BgiBNrULgP/a+dZRRu4gfXw=' 'sha256-T4tPEv7+OrosEpO4UbM7ylxX7lA4UHOQN7lmNqzSrVU='; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org https://tiles.opensnowmap.org; connect-src 'self' data: blob: https://mvzqtynflnebryltiqeq.supabase.co wss://mvzqtynflnebryltiqeq.supabase.co https://tiles.openfreemap.org https://tiles.opensnowmap.org https://nominatim.openstreetmap.org https://photon.komoot.io https://overpass-api.de https://overpass.kumi.systems https://api.frankfurter.dev https://api.frankfurter.app https://api.open-meteo.com; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>פטיש בשלג</title>
@@ -14,8 +15,7 @@
 <script>window.__bip=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;dispatchEvent(new Event('t69-bip'));});addEventListener('appinstalled',function(){window.__bip=null;try{localStorage.setItem('t69:installed','true')}catch(x){}dispatchEvent(new Event('t69-bip'));});</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="lib/heebo.css" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:#f3f1ec;--card:#fff;--ink:#141518;--mut:#66655f;--line:#e2ded4;--chip:#ebe8e0;--acc:#f2c200;--on-acc:#141518;--hl:#7a5d00;--blk:#141518;--neg:#b3261e;--softacc:#faf0c4;--softneg:#fbe9e7;--tab:62px;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);--sh:0 1px 2px rgb(0 0 0/.06),0 6px 20px rgb(0 0 0/.10)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d0e0f;--card:#17191b;--ink:#efeee9;--mut:#9c9b93;--line:#2b2d30;--chip:#222427;--hl:#f2c200;--blk:#232528;--neg:#ff7a6e;--softacc:#3a3213;--softneg:#3a1b18}}
@@ -375,6 +375,9 @@ details.raw summary,details.more summary{cursor:pointer;font-size:14px;color:var
 .myday{display:grid;gap:6px;margin:-4px 0 12px}
 .mdrow{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit;font-size:14.5px;text-align:start;min-height:44px}.mdrow bdi{white-space:nowrap}
 .mdrow.warn{border-color:#e0a800;background:var(--softacc)}
+.devs{display:grid;gap:8px}.dev{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:52px;font-size:14.5px}
+.dev span{min-width:0;overflow-wrap:anywhere}.dev small{display:block;color:var(--mut);font-size:12.5px}.dev .btn{flex:none;min-height:40px}.dev i{color:#2e9e5b}
+.hist ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;font-size:14px}.hist small{color:var(--mut)}
 .toast.undo{display:flex;align-items:center;gap:14px;pointer-events:auto}.toast.undo button{background:none;border:0;color:#f2c200;font:700 15px/1 Heebo,sans-serif;padding:8px 4px}
 .nights .day .nc{display:block;font-style:normal;font-size:11px;color:var(--mut);font-weight:600;margin-top:2px}.nights .day.on .nc{color:inherit;opacity:.85}
 .nights .day.out{opacity:.6}.pickn .day.on{background:var(--acc);color:#141518}
@@ -536,11 +539,12 @@ window.CONFIG = {
 };
 </script>
 <script type="module">
-import { html, render, useState, useEffect, useRef, useMemo } from 'https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module.js';
+import { html, render, useState, useEffect, useRef, useMemo } from './lib/preact-htm-3.1.1.js';
 
 const C = window.CONFIG;
 const DEMO = !C.SUPABASE_URL || !C.SUPABASE_KEY;
 const GOOGLE = !DEMO && !!C.GOOGLE_MAPS_KEY;
+const FRAMED = !DEMO && (()=>{ try{ return window.top!==window.self; }catch{ return true; } })();
 const VIEWS = ['map','plans','trips','money','board'];
 const $ls = {
   get(k,d){ try{ const v=localStorage.getItem('t69:'+k); return v==null?d:JSON.parse(v); }catch{ return d; } },
@@ -692,6 +696,7 @@ const sxHat=id=>{ const u=SX_IMG[sk(id)]; return u?`<i class="sx" style="backgro
 function canDel(c,t,r){ const me=c.me?.id; if(!me||!r) return false; if(c.me.is_admin||DEMO) return true;
   if(t==='trips') return r.member_id===me; if(t==='settlements') return r.from_member===me||r.to_member===me;
   if(t==='tasks') return true; if(t==='stays') return r.member_id===me||r.created_by===me; return !r.created_by || r.created_by===me; }
+function canEditExpense(c,e){ const me=c.me?.id; return DEMO||c.me?.is_admin||e.created_by===me||e.paid_by===me||(e.split_among||[]).includes(me); }
 function avatarOf(m){ if(sk(m?.id)==='spy') return SPY_AV; if(m?.avatar && /^data:image\//.test(m.avatar)){ const k=m.id+'|'+m.avatar.length+'|'+m.avatar.slice(-24); let u=blobAv.get(k); if(!u){ u=toBlobURL(m.avatar); blobAv.set(k,u); } return u; } const k=(m?.id||'x')+'|'+(m?.name||''); if(!avCache.has(k)) avCache.set(k, monogram(m)); return avCache.get(k); }
 
 function Cropper({src, onDone, onCancel}){
@@ -875,7 +880,7 @@ function demoStore(){
 function inviteCode(){ const q=new URLSearchParams(location.search).get('join'); if(q){ $ls.set('invite',q); return q; } return $ls.get('invite',null); }
 
 async function liveStore(){
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm');
+  const { createClient } = await import('./lib/supabase-2.120.0.js');
   const sb=createClient(C.SUPABASE_URL, C.SUPABASE_KEY);
   const s=createStore(); let meId=null, uidNow=null, channel=null;
   // network trouble and an expired login are both "try again later", never "throw the change away"
@@ -1001,7 +1006,7 @@ async function liveStore(){
       const {data:{session}}=await sb.auth.getSession();
       if(!session){ const {error}=await sb.auth.signInAnonymously(); fail(error); }
       const {data:{session:s2}}=await sb.auth.getSession(); uidNow=s2?.user?.id||null;
-      const m=await rpc('use_link_code',{p_code:code}); if(m.approved===false) return {pending:true}; meId=m.id; $ls.set('uid',uidNow); await loadAll(); subscribe(); flush();
+      const m=await rpc('use_link_code',{p_code:code}); if(!m?.id) throw new Error('bad link code'); if(m.approved===false) return {pending:true}; meId=m.id; $ls.set('uid',uidNow); await loadAll(); subscribe(); flush();
     },
     makeLinkCode:()=>rpc('make_link_code',{}),
     status:()=>rpc('my_status',{}),
@@ -1031,6 +1036,16 @@ async function liveStore(){
     async token(){ const fetchT=async()=>{ const {data}=await sb.from('member_secrets').select('token').maybeSingle(); const t=data?.token||null; if(t) $ls.set('tok',t); return t; };
       const t=$ls.get('tok',null); if(t){ fetchT().catch(()=>{}); return t; } return fetchT(); },
     rotateToken:()=>rpc('rotate_token',{}),
+    // OwnTracks gets its own key: it can only report a location, so it is useless to anyone who finds it
+    async otToken(){ const f=async()=>{ const {data}=await sb.from('member_secrets').select('*').maybeSingle(); const t=data?.ot_token||data?.token||null; if(data?.ot_token) $ls.set('ott',t); return t; };
+      const t=$ls.get('ott',null); if(t){ f().catch(()=>{}); return t; } return f(); },
+    // these answer null while the server does not have them yet, and the screens simply hide
+    devices:()=>rpc('my_devices',{}).catch(e=>{ if(e.net&&!navigator.onLine) throw e; return null; }),
+    dropDevice:async id=>{ const t=await rpc('drop_device',{p_user:id||null}); if(t) $ls.set('tok',t); return t; },
+    lockMember:id=>rpc('admin_lock_member',{p_member:id}),
+    expenseHistory:id=>rpc('expense_history',{p_id:id}).catch(()=>null),
+    trash:()=>rpc('admin_trash',{}).catch(()=>null),
+    async restore(id){ await rpc('admin_restore',{p_log:id}); await loadAll(true); },
     nameTaken:async n=>{ const {data:{session}}=await sb.auth.getSession(); if(!session){ const {error}=await sb.auth.signInAnonymously(); fail(error); } return rpc('name_in_group',{p_code:inviteCode()||'',p_name:n}); },
     async setAvatar(id,avatar){ if(id===meId) return api.update('members',id,{avatar}); await rpc('set_member_avatar',{p_member:id,p_avatar:avatar}); s.apply('members',{id,avatar}); },
     requestLocation:id=>rpc('request_location',{p_member:id}),
@@ -1107,18 +1122,18 @@ async function downloadOfflineMap(onProg){
 function warmCache(){
   if(!('caches' in window)) return;
   setTimeout(async()=>{ try{
-    const urls=[...new Set([RTL_PLUGIN,...performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/^https:\/\/(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)\//.test(u))])];
-    const c=await caches.open('t69-cdn-v1');
-    for(const u of urls){ if(await c.match(u,{ignoreVary:true})) continue; try{ const r=await fetch(u,{mode:'cors',credentials:'omit'}); if(r.ok) await c.put(u,r); }catch{} }
+    const urls=[...new Set([RTL_PLUGIN,...performance.getEntriesByType('resource').map(e=>e.name.split('?')[0]).filter(u=>u.startsWith(new URL('lib/',document.baseURI).href))])];
+    const c=await caches.open('t69-lib-v1');
+    for(const u of urls){ if(await c.match(u,{ignoreVary:true})) continue; try{ const r=await fetch(u); if(r.ok) await c.put(u,r); }catch{} }
   }catch{} },5000);
 }
 
-const RTL_PLUGIN='https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js';
+const RTL_PLUGIN=new URL('lib/rtl-text-0.3.0.js',document.baseURI).href;
 function loadMapLibre(){
   return new Promise(res=>{
     if(window.maplibregl) return res(true);
-    const l=document.createElement('link'); l.rel='stylesheet'; l.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css'; document.head.appendChild(l);
-    const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';
+    const l=document.createElement('link'); l.rel='stylesheet'; l.href='lib/maplibre-5.24.2.css'; document.head.appendChild(l);
+    const sc=document.createElement('script'); sc.src='lib/maplibre-5.24.2.js';
     // Hebrew/Arabic labels are drawn mirrored without this; loaded only when such text shows up
     sc.onload=()=>{ try{ if((maplibregl.getRTLTextPluginStatus?.()??'unavailable')==='unavailable') maplibregl.setRTLTextPlugin(RTL_PLUGIN,true); }catch{} res(true); }; sc.onerror=()=>res(false); document.head.appendChild(sc);
     setTimeout(()=>res(!!window.maplibregl),10000);
@@ -1807,7 +1822,7 @@ function MoneyScreen({c}){
       <p class="mut" style="font-size:13px">ימין = חייבים לו/ה, שמאל = צריך/ה להחזיר. שקלים מומרים לפי ₪${fmt(c.eurIls)} ליורו.</p></div>`}
     ${tab==='settle'&&html`<div class="elist">${plan.length? plan.map(x=>{ const a=c.byId[x.from], b=c.byId[x.to];
       return html`<div class="srow"><img src=${avatarOf(a)} alt=""/><span class="arrow">${I('arrow','sm')}</span><img src=${avatarOf(b)} alt=""/><span class="who"><b>${a?(a.id===c.me.id?'אני':short(a.name)):'?'}</b><small>${a&&a.id===c.me.id?'מעביר/ה':'מעביר/ה'} ${b&&b.id===c.me.id?'לי':'ל'+(b?short(b.name):'?')}</small></span><span class="amt">${eur(x.amount)}</span>
-        <button class="btn soft" onClick=${()=>c.run(()=>c.store.save('settlements',{from_member:x.from,to_member:x.to,amount:x.amount}),'סומן כשולם')}>שולם</button></div>`; })
+        ${(DEMO||c.me.is_admin||x.from===c.me.id||x.to===c.me.id)&&html`<button class="btn soft" onClick=${()=>c.run(()=>c.store.save('settlements',{from_member:x.from,to_member:x.to,amount:x.amount}),x.to===c.me.id?'סומן שקיבלת':'סומן כשולם')}>${x.to===c.me.id?'קיבלתי':x.from===c.me.id?'העברתי':'שולם'}</button>`}</div>`; })
       : html`<div class="empty">${I('check','xl')}<b>כולם מאוזנים</b><p>אין העברות פתוחות.</p></div>`}
       ${plan.length>0&&html`<p class="mut" style="font-size:13px">זה המספר הקטן ביותר של העברות שסוגר את כל החובות.</p>`}
       ${c.d.settlements.length>0&&html`<div class="box"><h4>העברות שסומנו</h4><div class="mini">${c.d.settlements.map(s=>html`<div class="row" style="justify-content:space-between"><span>${short(c.byId[s.from_member]?.name)} ← ${short(c.byId[s.to_member]?.name)} · ${eur(s.amount)}</span>${canDel(c,'settlements',s)&&html`<button class="btn soft" style="min-height:34px" onClick=${()=>c.run(()=>c.store.remove('settlements',s),'בוטל')}>ביטול</button>`}</div>`)}</div></div>`}
@@ -1858,7 +1873,23 @@ function ExpenseSheet({c, id}){
   return html`<div class="prof"><img class="av-xl" src=${avatarOf(m)} alt=""/><div><h3>${e.title}</h3><p>${sym}${fmt(e.amount)} · ${(ECATS[e.category]||ECATS.other)[0]} · שילם/ה ${m?.name||'?'}</p>${e.shares?html`<p>מתחלק לפי לילות בין ${n}</p>`:html`<p>${sym}${fmt(n?e.amount/n:0)} לכל אחד מ-${n}</p>`}</div></div>
     ${e.shares?html`<div class="box"><h4>מי משלם כמה</h4>${(()=>{ const fr=sharesOf(e); return (e.split_among||[]).slice().sort((a,b)=>fr[b]-fr[a]).map(id=>{ const u=c.byId[id]; return u&&html`<div class="stayrow"><img src=${avatarOf(u)} alt=""/><b>${id===c.me.id?'אני':short(u.name)}</b><span>${+e.shares[id]||0} לילות · <bdi dir="ltr">${sym}${fmt(e.amount*fr[id])}</bdi></span></div>`; }); })()}</div>`
       :html`<div class="box"><h4>מתחלק על</h4><${Chips} c=${c} ids=${e.split_among||[]}/></div>`}
-    <div class="row" style="margin-top:14px"><button class="btn soft" onClick=${()=>c.open({type:'expenseForm',draft:e})}>${I('edit')} עריכה</button>${canDel(c,'expenses',e)&&html`<${ConfirmBtn} onConfirm=${()=>c.run(async()=>{ await c.store.remove('expenses',e); c.close(); },'ההוצאה נמחקה')}>מחיקה<//>`}</div>`;
+    <div class="row" style="margin-top:14px">${canEditExpense(c,e)?html`<button class="btn soft" onClick=${()=>c.open({type:'expenseForm',draft:e})}>${I('edit')} עריכה</button>`:html`<p class="hint">רק מי שקשור להוצאה, או מארגן, יכול לשנות אותה.</p>`}${canDel(c,'expenses',e)&&html`<${ConfirmBtn} onConfirm=${()=>c.run(async()=>{ await c.store.remove('expenses',e); c.close(); },'ההוצאה נמחקה')}>מחיקה<//>`}</div>
+    <${ExpenseHistory} c=${c} e=${e}/>`;
+}
+// who added the expense and who changed what, straight from the server's own record (nobody can edit it)
+function ExpenseHistory({c,e}){
+  const [h,setH]=useState(null);
+  useEffect(()=>{ let on=true; if(c.store.expenseHistory) c.store.expenseHistory(e.id).then(x=>on&&setH(x)).catch(()=>{}); return ()=>{ on=false; }; },[e.id,e.amount,e.title,(e.split_among||[]).length]);
+  if(!Array.isArray(h)||!h.length) return null;
+  const who=id=>id===c.me.id?'אני':short(c.byId[id]?.name)||'?', sum=o=>`${o.currency==='ILS'?'₪':'€'}${fmt(o.amount)}`;
+  const diff=(a,b)=>{ const out=[]; if(!a||!b) return out;
+    if(+a.amount!==+b.amount||a.currency!==b.currency) out.push(html`סכום <bdi dir="ltr">${sum(a)} → ${sum(b)}</bdi>`);
+    if(a.title!==b.title) out.push(`שם: "${b.title}"`); if(a.paid_by!==b.paid_by) out.push(`שילם/ה: ${who(b.paid_by)}`);
+    if(String((a.split_among||[]).slice().sort())!==String((b.split_among||[]).slice().sort())) out.push(html`מתחלק על <bdi dir="ltr">${(a.split_among||[]).length} → ${(b.split_among||[]).length}</bdi>`);
+    else if(JSON.stringify(a.shares)!==JSON.stringify(b.shares)) out.push('החלוקה עודכנה');
+    if(a.category!==b.category) out.push('קטגוריה'); return out; };
+  return html`<details class="more hist"><summary>היסטוריה${h.length>1?` · ${h.length-1} שינויים`:''}</summary><ul>${h.map(x=>{ const d=x.op==='update'?diff(x.old,x.new):[];
+    return html`<li><b>${who(x.who)}</b> ${x.op==='insert'?html`הוסיף/ה <bdi dir="ltr">${sum(x.new||{})}</bdi>`:x.op==='delete'?'מחק/ה':d.length?html`שינה/תה · ${d.map((y,i)=>html`${i?' · ':''}${y}`)}`:'עדכן/ה'} <small>${ago(x.at)}</small></li>`; })}</ul></details>`;
 }
 
 /* ---------- chat ---------- */
@@ -2038,7 +2069,7 @@ async function enablePush(c){
   const vapid=c.d.app_settings[0]?.vapid_public; if(!vapid) throw new Error('המארגן עוד לא הפעיל התראות');
   const perm=await Notification.requestPermission(); if(perm!=='granted') throw new Error('לא אושרו התראות. אפשר לאשר בהגדרות הטלפון');
   const reg=await navigator.serviceWorker.ready; const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u2u8(vapid)}); const j=sub.toJSON();
-  await c.store.save('push_subs',{endpoint:j.endpoint,member_id:c.me.id,p256dh:j.keys.p256dh,auth:j.keys.auth}); $ls.set('pushOn',true);
+  await c.store.save('push_subs',{endpoint:j.endpoint,member_id:c.me.id,p256dh:j.keys.p256dh,auth:j.keys.auth}); $ls.set('pushOn',true); $ls.set('pushWant',true); $ls.set('pushSync',Date.now());
 }
 function PushBox({c}){
   const [st,setSt]=useState('wait');
@@ -2051,7 +2082,7 @@ function PushBox({c}){
     const reg=await navigator.serviceWorker.getRegistration(); const sub=await reg?.pushManager.getSubscription(); setSt(sub?'on':'off');
   })().catch(()=>setSt('unsupported')); },[vapid]);
   const enable=()=>c.run(async()=>{ try{ await enablePush(c); setSt('on'); }catch(e){ if(Notification.permission==='denied') setSt('denied'); throw e; } },'ההתראות הופעלו');
-  const disable=()=>c.run(async()=>{ const reg=await navigator.serviceWorker.getRegistration(); const sub=await reg?.pushManager.getSubscription(); if(sub){ await c.store.remove('push_subs',{endpoint:sub.endpoint}); await sub.unsubscribe(); } setSt('off'); },'ההתראות כובו');
+  const disable=()=>c.run(async()=>{ const reg=await navigator.serviceWorker.getRegistration(); const sub=await reg?.pushManager.getSubscription(); if(sub){ await c.store.remove('push_subs',{endpoint:sub.endpoint}); await sub.unsubscribe(); } $ls.set('pushWant',false); setSt('off'); },'ההתראות כובו');
   const msg={demo:'בגרסה המחוברת: התראה על תוכנית חדשה, תזכורת חצי שעה לפני תוכנית שאישרת, ובקשות מיקום מחברים.',ios:'באייפון התראות עובדות רק כשהאתר נוסף למסך הבית: כפתור השיתוף ← "הוסף למסך הבית", ואז פותחים משם.',
     unsupported:'הדפדפן הזה לא תומך בהתראות.',nokey:'המארגן עוד לא הפעיל התראות.',denied:'ההתראות חסומות בהגדרות הדפדפן לאתר הזה.',off:'תוכנית חדשה, תזכורת חצי שעה לפני תוכנית שאישרת, ובקשות מיקום מחברים.',on:'ההתראות פעילות בטלפון הזה.',wait:'…'}[st];
   return html`<div class="box"><div class="toggle"><div><b>${I('bell','sm')} התראות</b><small>${msg}</small></div>
@@ -2153,6 +2184,22 @@ function SystemCheck({c}){
     <button class="btn soft" style="margin-top:8px" onClick=${()=>setN(n+1)}>${I('refresh','sm')} בדיקה חוזרת</button></div>`;
 }
 
+const TRASH={places:'מקום',plans:'תוכנית',trips:'נסיעה',expenses:'הוצאה',settlements:'העברה',notes:'מידע',tasks:'משימה',stays:'לינה'};
+function TrashBox({c}){
+  const [list,setList]=useState(null); const load=()=>c.store.trash?c.store.trash().then(setList).catch(()=>{}):null;
+  useEffect(()=>{ load(); },[]);
+  if(!Array.isArray(list)) return null;
+  const label=x=>{ const r=x.row||{}, n=id=>short(c.byId[id]?.name)||'?'; return x.tbl==='trips'?`${n(r.member_id)} · ${r.code||(r.from_name||'')+' '+(r.to_name||'')}`:x.tbl==='settlements'?`${n(r.from_member)} ← ${n(r.to_member)} · ${eur(r.amount)}`
+    :x.tbl==='stays'?`${n(r.member_id)} · ${c.placeById[r.place_id]?.name||'?'}`:x.tbl==='expenses'?`${r.title} · ${r.currency==='ILS'?'₪':'€'}${fmt(r.amount)}`:(r.title||r.name||'?'); };
+  return html`<div class="box"><h4>${I('trash','sm')} נמחקו לאחרונה</h4>${list.length?html`<p class="hint" style="margin:0 0 8px">כל מה שנמחק ב-30 הימים האחרונים. לחיצה מחזירה אותו כמו שהיה.</p>
+      <div class="devs">${list.slice(0,30).map(x=>html`<div class="dev" key=${x.id}><span><b>${TRASH[x.tbl]||x.tbl}</b> · ${label(x)}<small>${x.who?`${short(c.byId[x.who]?.name)||'?'} · `:''}${ago(x.at)}</small></span><button class="btn soft" onClick=${()=>c.run(async()=>{ await c.store.restore(x.id); await load(); },'הוחזר')}>החזרה</button></div>`)}</div>`
+    :html`<p class="mut" style="margin:0">שום דבר לא נמחק ב-30 הימים האחרונים.</p>`}</div>`;
+}
+function BackupBox({c}){
+  const save=()=>{ const o={}; TABLES.forEach(t=>{ if(!['locations','app_settings'].includes(t)) o[t]=(c.d[t]||[]).map(({avatar,user_id,_p,...r})=>r); });
+    download(c,`hammer-backup-${new Date().toLocaleDateString('en-CA')}.json`,JSON.stringify({saved_at:new Date().toISOString(),...o},null,1),'application/json'); };
+  return html`<div class="box"><h4>${I('download','sm')} גיבוי</h4><p>קובץ עם כל התוכניות, ההוצאות, הנסיעות, הלינות, הרשימות והצ׳אט, בלי מיקומים ותמונות. כדאי לשמור אחד לפני הטיול ואחד בסופו, לפני סגירת החשבון.</p><button class="btn soft" onClick=${save}>הורדת גיבוי</button></div>`;
+}
 function AdminSheet({c}){
   const [into,setInto]=useState({});
   const ms=c.d.members.slice().sort((a,b)=>a.name.localeCompare(b.name,'he'));
@@ -2178,6 +2225,7 @@ function AdminSheet({c}){
         <div class="row"><button class="btn soft" onClick=${()=>c.run(()=>c.store.setAdmin(m.id,!m.is_admin),'עודכן')}>${m.is_admin?'ביטול הרשאת מארגן':'הפוך למארגן'}</button>
           <${ConfirmBtn} onConfirm=${()=>c.run(()=>c.store.removeMember(m.id),'הוסר')}>הסרה<//></div></div></details>`}
     </div>`)}</div></div>
+    <${TrashBox} c=${c}/><${BackupBox} c=${c}/>
     ${DEMO?html`<div class="box"><h4>${I('bell','sm')} הגדרת התראות</h4><p>בגרסה המחוברת כאן מפעילים את ההתראות לכל הקבוצה, פעם אחת.</p></div>`:html`<${PushSetup} c=${c}/>`}`;
 }
 
@@ -2193,9 +2241,29 @@ function LinkBox({c}){
       :html`<button class="btn soft" onClick=${make}>יצירת קוד</button>`}</div>`;
 }
 
+// a new personal key: keep it on this phone and in the address the home-screen icon is saved from
+function keepNewKey(t){ $ls.set('tok',t); try{ const q=new URLSearchParams(location.search); if(q.get('k')){ q.set('k',t); history.replaceState(null,'',location.pathname+'?'+q+location.hash); } }catch{} }
+function deviceName(ua){ ua=ua||''; const ios=/iPhone|iPad/.test(ua);
+  const os=/iPhone/.test(ua)?'אייפון':/iPad/.test(ua)?'אייפד':/Android/.test(ua)?'אנדרואיד':/Windows/.test(ua)?'מחשב Windows':/Macintosh/.test(ua)?'מק':/Linux/.test(ua)?'מחשב לינוקס':'מכשיר';
+  const br=/SamsungBrowser/.test(ua)?'Samsung Internet':/Edg/.test(ua)?'Edge':/FxiOS|Firefox/.test(ua)?'Firefox':/CriOS|Chrome\//.test(ua)?'Chrome':ios?'Safari או האייקון במסך הבית':/Safari/.test(ua)?'Safari':'';
+  return [os,br]; }
+function DevicesBox({c,setTok}){
+  const [list,setList]=useState(null);
+  const load=()=>c.store.devices?c.store.devices().then(setList).catch(()=>{}):null;
+  useEffect(()=>{ load(); },[]);
+  if(!Array.isArray(list)||!list.length) return null;
+  const drop=id=>c.run(async()=>{ const t=await c.store.dropDevice(id); if(t){ keepNewKey(t); setTok&&setTok(t); } await load(); },id?'המכשיר נותק':'כל המכשירים האחרים נותקו');
+  const others=list.filter(d=>!d.current);
+  return html`<div class="box" id="devbox"><h4>${I('phone','sm')} המכשירים שלי</h4>
+    <p>כל דפדפן ואייקון שמחוברים לפרופיל שלך. לא מזהים משהו, או שהטלפון אבד? מנתקים, והוא יוצא מיד.</p>
+    <div class="devs">${list.map(d=>{ const [os,br]=deviceName(d.ua); return html`<div class="dev" key=${d.id}><span><b>${os}</b>${br&&html` · ${br}`}<small>${d.current?'המכשיר הזה':`פעיל ${ago(d.seen)}`}</small></span>${d.current?html`<i class="okc">${I('check','sm')}</i>`:html`<${ConfirmBtn} onConfirm=${()=>drop(d.id)}>ניתוק<//>`}</div>`; })}</div>
+    ${others.length>1&&html`<div class="row" style="margin-top:8px"><${ConfirmBtn} onConfirm=${()=>drop(null)}>ניתוק כל השאר<//></div>`}
+    ${others.length>0&&html`<p class="hint">ניתוק מחליף גם את המפתח האישי, אז אחריו מעתיקים מחדש את ההוראות לאייג׳נט. OwnTracks: אם המיקום מפסיק להתעדכן, לוחצים שוב על "חיבור OwnTracks".</p>`}</div>`;
+}
+
 function OtBox({c, inSheet}){
   const me=c.me, l=c.locOf[me.id]; const [tok,setTok]=useState(null);
-  useEffect(()=>{ c.store.token().then(setTok).catch(()=>{}); },[]);
+  useEffect(()=>{ (c.store.otToken||c.store.token)().then(setTok).catch(()=>{}); },[]);
   const otUrl = DEMO ? 'https://YOUR-PROJECT.supabase.co/rest/v1/rpc/owntracks?apikey=…' : `${C.SUPABASE_URL.replace(/\/$/,'')}/rest/v1/rpc/owntracks?apikey=${C.SUPABASE_KEY}`;
   const [os,setOs]=useState(()=>/android/i.test(navigator.userAgent)?'android':'ios');
   // ~100 m updates. iPhone: Move mode (Apple's saving mode only reports every ~500 m), back to saving mode under 30% battery.
@@ -2231,6 +2299,7 @@ function Profile({c, focus}){
         <button class="btn soft" onClick=${()=>c.open({type:'placeForm',draft:{category:'lodging'}})}>${I('plus')} מקום לינה חדש</button></div></div>
     <${OtBox} c=${c}/>
     <${LinkBox} c=${c}/>
+    <${DevicesBox} c=${c} setTok=${setTok}/>
     <${AgentBox} c=${c} tok=${tok} setTok=${setTok}/>
     <div class="box"><h4>הזמנת חברים</h4><p>שלחו את הקישור הזה בקבוצה. מי שנכנס דרכו מצטרף לקבוצה.</p>
       <div class="kv"><code>${invite}</code><button class="btn soft" onClick=${()=>copy(c,invite,'הקישור הועתק')}>העתק</button></div>
@@ -2299,7 +2368,8 @@ function ShareBox({c}){
       <small>${on?(l?`עדכון אחרון ${ago(l.updated_at)} · ${otOn(me,l)?'דרך OwnTracks':'מהאתר'}`:'עוד לא נשלח מיקום'):(l?`החבר׳ה רואים את המקום האחרון שלך (עודכן ${ago(l.updated_at)}), מסומן כלא מעודכן.`:'אין לך מיקום על המפה.')}</small></div></div>
     ${on?html`<button class="btn big stopbtn" onClick=${()=>set(false)}>${I('x')} הפסקת שיתוף מיקום</button>
         <p class="hint">ההפסקה מיידית: המיקום שלך מפסיק להתעדכן, והחבר׳ה רואים רק את המקום האחרון שבו היית, באפור ועם הסימון "השיתוף הופסק". גם אם OwnTracks ממשיך לרוץ בטלפון, השרת מתעלם ממנו עד שתפעילו שוב.</p>`
-      :html`<button class="btn acc big" onClick=${()=>set(true)}>${I('locate')} הפעלת שיתוף מיקום</button>`}
+      :html`<button class="btn acc big" onClick=${()=>set(true)}>${I('locate')} הפעלת שיתוף מיקום</button>
+        ${l&&html`<div class="row" style="margin-top:8px"><${ConfirmBtn} onConfirm=${()=>c.run(()=>c.store.remove('locations',l),'המיקום האחרון שלך נמחק מהמפה')}>מחיקת המיקום האחרון מהמפה<//></div>`}`}
     ${before&&html`<p class="hint"><b>משאירים את השיתוף דלוק, ואין צורך לכבות אותו עכשיו.</b> המיקום יוצג לחבר׳ה רק כשתהיה באוסטריה. בבית, בארץ, אף אחד לא רואה איפה אתה, גם כשהשיתוף דלוק. בין ${dmw(w.from)} ל-${dmw(w.until)} המיקום משותף כרגיל, ואחרי ${dmw(w.until)} הוא מפסיק להישלח לבד.</p>`}
     <div class="batt"><b>${I('bolt','sm')} אפשר להשאיר את השיתוף פתוח כל הטיול</b>
       <ul><li>האתר שולח מיקום רק כשהוא פתוח על המסך.</li>
@@ -2319,13 +2389,12 @@ Endpoint (POST, JSON): ${base}/rest/v1/rpc/agent
 Headers: apikey: ${key} · Content-Type: application/json
 My token (secret, never post it): ${tok}
 Start with {"token":"${tok}","action":"state"} and follow the guide. Ask me before deleting things or posting in the group chat.`;
-  const rotate=()=>c.run(async()=>{ const t=await c.store.rotateToken(); setTok(t); $ls.set('tok',t);
-    const q=new URLSearchParams(location.search); if(q.get('k')){ q.set('k',t); history.replaceState(null,'',location.pathname+'?'+q+location.hash); } },'נוצר מפתח חדש. צריך לחבר מחדש את OwnTracks ואת האייג׳נט');
+  const rotate=()=>c.run(async()=>{ const t=await c.store.rotateToken(); setTok(t); keepNewKey(t); },'נוצר מפתח חדש. מעתיקים שוב את ההוראות לאייג׳נט');
   return html`<div class="box" id="agentbox"><h4>${I('bolt','sm')} אייג׳נט AI</h4>
     <p>אפשר לתת לאייג׳נט שלכם, כמו <bdi>Claude</bdi> או <bdi>ChatGPT</bdi>, לעבוד בפטיש בשלג בשמכם: לבדוק תוכניות, להוסיף אירועים, לרשום הוצאות, לאשר הגעה ולכתוב בצ׳אט. הוא רואה ועושה רק מה שאתם יכולים.</p>
     ${text?html`<button class="btn acc big" onClick=${()=>copy(c,text,'ההוראות הועתקו. הדביקו אותן לאייג׳נט')}>${I('link')} העתקת הוראות לאייג׳נט</button>`:html`<p class="mut">טוען…</p>`}
     <p class="hint" style="margin-top:8px">ההוראות כוללות מפתח אישי. שולחים אותן רק לאייג׳נט שלכם, לא בקבוצה.</p>
-    <details class="raw"><summary>המפתח דלף? החלפת מפתח</summary><p class="hint">המפתח הישן יפסיק לעבוד מיד. אחרי זה מחברים מחדש את OwnTracks ומעתיקים שוב הוראות לאייג׳נט.</p>
+    <details class="raw"><summary>המפתח דלף? החלפת מפתח</summary><p class="hint">המפתח הישן יפסיק לעבוד מיד, ואז מעתיקים שוב את ההוראות לאייג׳נט. אם המיקום מ-OwnTracks מפסיק להתעדכן, לוחצים שוב על "חיבור OwnTracks".</p>
       <${ConfirmBtn} onConfirm=${rotate}>החלפת מפתח<//></details></div>`;
 }
 
@@ -2491,9 +2560,11 @@ function AlertBanner({c}){ const al=activeAlerts(c).filter(a=>a.member_id!==c.me
     <button class="btn acc" onClick=${()=>c.run(()=>c.store.resolveAlert(a.id),'סומן כמטופל. כולם יקבלו עדכון')}>טופל</button></div>`; }
 
 function AdminLinkCode({c,m}){ const [code,setCode]=useState(null);
-  return html`<details class="more"><summary>${short(m.name)} נתקע? קוד חיבור לטלפון שלו</summary><div style="margin-top:10px">
+  return html`<details class="more"><summary>${short(m.name)} נתקע או איבד טלפון?</summary><div style="margin-top:10px">
     ${code?html`<p>שלחו ל${short(m.name)} את הקוד. בטלפון שלו: "כבר הצטרפתי" ← מקלידים. בתוקף ל-15 דקות, לשימוש אחד.</p><p class="bigcode" dir="ltr">${code}</p>`
-      :html`<p class="hint">רק אם הוא לא מצליח להיכנס לפרופיל שלו. הוא יקבל התראה כשהמכשיר החדש מתחבר.</p><button class="btn soft" onClick=${()=>c.run(async()=>setCode(await c.store.adminLinkCode(m.id)),'נוצר קוד')}>יצירת קוד</button>`}</div></details>`; }
+      :html`<p class="hint">רק אם הוא לא מצליח להיכנס לפרופיל שלו. הוא יקבל התראה כשהמכשיר החדש מתחבר.</p><button class="btn soft" onClick=${()=>c.run(async()=>setCode(await c.store.adminLinkCode(m.id)),'נוצר קוד')}>יצירת קוד</button>`}
+    ${c.store.lockMember&&html`<p class="hint" style="margin-top:14px"><b>הטלפון של ${short(m.name)} אבד או נגנב?</b> הניתוק מוציא מיד כל מכשיר שמחובר לפרופיל. המידע נשמר, ואחר כך מחברים את הטלפון החדש עם קוד.</p>
+      <div class="row"><${ConfirmBtn} onConfirm=${()=>c.run(()=>c.store.lockMember(m.id),`כל המכשירים של ${short(m.name)} נותקו`)}>ניתוק כל המכשירים<//></div>`}</div></details>`; }
 
 /* ---------- today's records ---------- */
 function Records({c}){
@@ -2551,8 +2622,9 @@ function PrivacyText(){
     <li><b>רק מי שאושר נכנס.</b> צריך קישור הזמנה, ואחרי זה המארגן מאשר כל אדם ידנית. בלי אישור לא רואים כלום ולא שולחים כלום.</li>
     <li><b>המידע נשמר בשרת נפרד ומאובטח</b> (Supabase, בגרמניה), לא באתר עצמו. בקוד האתר, שגלוי באינטרנט, אין שמות, מיקומים, הוצאות או הודעות.</li>
     <li><b>השרת בודק כל בקשה.</b> גם מי שמנסה לעקוף את האתר מקבל מהשרת רק מה שמותר לו, ומי שלא אושר מקבל רשימה ריקה.</li>
-    <li><b>המיקום רק בטיול:</b> לפני ${dmw(C.SHARE_FROM||'2027-01-01')} רק מאוסטריה, ואחרי ${dmw(C.SHARE_UNTIL||'2027-01-10')} השרת מפסיק לקבל מיקומים. אפשר לעצור את השיתוף בכל רגע.</li>
+    <li><b>המיקום רק בטיול:</b> לפני ${dmw(C.SHARE_FROM||'2027-01-01')} רק מאוסטריה, ואחרי ${dmw(C.SHARE_UNTIL||'2027-01-10')} השרת מפסיק לקבל מיקומים. אפשר לעצור את השיתוף בכל רגע, וגם למחוק את המיקום האחרון מהמפה.</li>
     <li><b>החיבור מוצפן</b> (https), והקישור האישי שלך הוא מפתח: לא משתפים אותו. אם דלף, מחליפים אותו בהגדרות בלחיצה.</li>
+    <li><b>האתר לא טוען קוד מאתרים אחרים.</b> כל התוכנה מגיעה מהאתר עצמו, והדפדפן חוסם כל דבר אחר. המפה, מזג האוויר וחיפוש המקומות מגיעים משירותים חיצוניים, והם מקבלים רק את מה שצריך כדי לענות.</li>
     <li><b>בלי פרסומות, בלי מכירת מידע ובלי מעקב.</b> רק החבר׳ה בקבוצה.</li></ul>`;
 }
 function Join({store, onDone, noInvite}){
@@ -2592,7 +2664,7 @@ function Join({store, onDone, noInvite}){
 const Splash = ({msg,retry}) => html`<div class="splash"><img class="logo-big" src="icon-192.png" alt=""/><p>${msg||'טוען…'}</p>${retry&&html`<button class="btn acc big" style="margin-top:14px;max-width:260px" onClick=${()=>location.reload()}>נסו שוב</button>`}</div>`;
 
 const TABS=[['map','מפה','map'],['plans','תוכניות','cal'],['trips','הגעות','plane'],['money','כסף','euro'],['board','לוח','board']];
-const ERR_HE=[[/members_name_uniq|duplicate key/,'השם הזה כבר תפוס בקבוצה. הוסיפו אות של שם משפחה או כינוי'],[/too many waiting/,'יש כרגע הרבה בקשות שמחכות לאישור. נסו שוב מאוחר יותר'],[/too many devices/,'יותר מדי מכשירים מחוברים לפרופיל הזה. ספרו למארגן'],[/organizers only/,'רק מארגן יכול לעשות את זה'],[/has expenses/,'יש לו הוצאות. אפשר לאחד אותו עם פרופיל אחר במקום להסיר'],[/cannot (remove|merge) yourself/,'אי אפשר לעשות את זה לעצמך'],[/not a member/,'צריך להיות חבר בקבוצה'],[/Could not find the function|request_location|test_push/,'ההתראות עוד לא הופעלו בשרת'],[/Anonymous sign-ins are disabled/i,'ההצטרפות עוד סגורה בשרת. ספרו למארגן: צריך להפעיל Allow anonymous sign-ins ב-Supabase'],[/rate limit|too many requests|429/i,'יותר מדי הצטרפויות מאותה רשת. עברו לגלישה סלולרית (לא Wi-Fi) או נסו שוב בעוד כמה דקות'],[/bad invite code/,'קוד ההזמנה לא תקף. בקשו מהמארגן את הקישור החדש'],[/JWT|token is expired|invalid claim/i,'החיבור פג. סוגרים ופותחים את פטיש בשלג מחדש'],[/fetch|network|Load failed/i,'אין חיבור לאינטרנט']];
+const ERR_HE=[[/already asked/,'כבר ביקשת לפני רגע. נסו שוב בעוד כמה דקות'],[/slow down/,'יותר מדי פעולות בבת אחת. חכו דקה ונסו שוב'],[/row-level security|only people involved|you can only/,'אין לך הרשאה לשנות את זה. מי שקשור לזה, או מארגן, יכול'],[/bad shares|nobody to split/,'החלוקה לא תקינה. בחרו שוב על מי זה מתחלק'],[/_(ok|geo|time|txt)"|violates check/,'משהו בפרטים לא תקין. בדקו תאריך, סכום ואורך הטקסט'],[/current device/,'זה המכשיר שאתם משתמשים בו עכשיו'],[/members_name_uniq|duplicate key/,'השם הזה כבר תפוס בקבוצה. הוסיפו אות של שם משפחה או כינוי'],[/too many waiting/,'יש כרגע הרבה בקשות שמחכות לאישור. נסו שוב מאוחר יותר'],[/too many devices/,'יותר מדי מכשירים מחוברים לפרופיל הזה. ספרו למארגן'],[/organizers only/,'רק מארגן יכול לעשות את זה'],[/has expenses/,'יש לו הוצאות. אפשר לאחד אותו עם פרופיל אחר במקום להסיר'],[/cannot (remove|merge) yourself/,'אי אפשר לעשות את זה לעצמך'],[/not a member/,'צריך להיות חבר בקבוצה'],[/Could not find the function|request_location|test_push/,'ההתראות עוד לא הופעלו בשרת'],[/Anonymous sign-ins are disabled/i,'ההצטרפות עוד סגורה בשרת. ספרו למארגן: צריך להפעיל Allow anonymous sign-ins ב-Supabase'],[/rate limit|too many requests|429/i,'יותר מדי הצטרפויות מאותה רשת. עברו לגלישה סלולרית (לא Wi-Fi) או נסו שוב בעוד כמה דקות'],[/bad invite code/,'קוד ההזמנה לא תקף. בקשו מהמארגן את הקישור החדש'],[/JWT|token is expired|invalid claim/i,'החיבור פג. סוגרים ופותחים את פטיש בשלג מחדש'],[/fetch|network|Load failed/i,'אין חיבור לאינטרנט']];
 const heErr=m=>{ for(const [r,t] of ERR_HE) if(r.test(m)) return t; return m; };
 function App({store}){
   const [phase,setPhase]=useState('loading'); const [err,setErr]=useState('');
@@ -2709,6 +2781,13 @@ function App({store}){
   useEffect(()=>{ if(phase!=='ready'||!me) return; const q=new URLSearchParams(location.search); const id=q.get('alert'); if(!id) return;
     q.delete('alert'); try{ history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash); }catch{}
     const go=(n=0)=>{ const a=(store.s.data.alerts||[]).find(x=>x.id===id); if(a?.lat!=null){ setView('map'); setTimeout(()=>mapApi.current?.flyTo(a.lon,a.lat,{up:true}),400); } else if(n<10) setTimeout(()=>go(n+1),500); }; go(); },[phase,!!me]);
+  // opened from "a new device joined your profile"
+  useEffect(()=>{ if(phase!=='ready'||!me) return; const q=new URLSearchParams(location.search); if(!q.has('devices')) return;
+    q.delete('devices'); try{ history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash); }catch{} setSheet({type:'profile',focus:'devbox'}); },[phase,!!me]);
+  // phones drop a notification registration now and then. Twice a day, if notifications are on here, register again quietly.
+  useEffect(()=>{ if(DEMO||phase!=='ready'||!me||!pushSupported()||Notification.permission!=='granted'||Date.now()-$ls.get('pushSync',0)<12*3600e3) return;
+    const t=setTimeout(async()=>{ try{ const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription(); const want=$ls.get('pushWant',null); if(want===false||(!sub&&!want)) return;
+      await enablePush({d:store.s.data,me,store}); }catch{} },6000); return ()=>clearTimeout(t); },[phase,!!me]);
   // opened from a "where are you?" notification
   useEffect(()=>{ if(phase!=='ready'||!me) return; const q=new URLSearchParams(location.search); if(!q.has('locate')) return;
     q.delete('locate'); try{ history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash); }catch{} locateMe(); },[phase,!!me]);
@@ -2716,7 +2795,7 @@ function App({store}){
   // this person's key, so the icon saved from it continues as the same person. Anywhere else the key is kept out of the
   // address, so a link copied from the address bar and sent to friends never logs them in as you.
   useEffect(()=>{ if(DEMO||phase!=='ready'||!me) return; (async()=>{ try{
-    const q=new URLSearchParams(location.search), code=$ls.get('invite',null), keep=!isStandalone();
+    const q=new URLSearchParams(location.search), code=$ls.get('invite',null), keep=!isStandalone()&&isIOS();
     let tok=null; if(keep){ tok=$ls.get('tok',null)||await store.token(); if(!tok) return; $ls.set('tok',tok); }
     const want=keep?tok:(isStandalone()&&q.get('k')?q.get('k'):null);
     if((q.get('k')||null)===want && (!code||q.get('join')===code)) return;
@@ -2767,12 +2846,19 @@ function App({store}){
   </div>`;
 }
 
+// An address copied from a friend's browser may carry the friend's personal key. It never logs anyone in here, but an icon saved
+// from it would. So a key that is not this phone's own is removed before anything else happens.
+function dropForeignKey(){ try{ if(DEMO||isStandalone()) return false; const q=new URLSearchParams(location.search), k=q.get('k'); if(!k||k===$ls.get('tok',null)) return false;
+  q.delete('k'); location.replace(location.pathname+(q.toString()?'?'+q:'')+location.hash); return true; }catch{ return false; } }
+
 (async()=>{
+  if(FRAMED){ render(html`<div class="splash"><p>פטיש בשלג נפתח רק באתר שלו.</p><a class="btn acc big" href=${location.origin+location.pathname} target="_top">פתיחה</a></div>`, document.getElementById('app')); return; }
+  if(dropForeignKey()) return;
   let store;
   try{
     if(DEMO) store=demoStore();
     else { const [st,g]=await Promise.all([liveStore(), GOOGLE?loadGoogle():Promise.resolve(false)]); store=st; if(!g) await loadMapLibre(); }
-  }catch(e){ render(html`<${Splash} msg=${'שגיאה בטעינה: '+e.message}/>`, document.getElementById('app')); return; }
+  }catch(e){ render(html`<${Splash} retry msg=${'לא הצלחתי לטעון: '+heErr(String(e.message||e))}/>`, document.getElementById('app')); return; }
   if(!DEMO && 'serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); warmCache(); }
   document.getElementById('app').innerHTML='';
   render(html`<${App} store=${store}/>`, document.getElementById('app'));

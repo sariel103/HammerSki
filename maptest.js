@@ -1,0 +1,5 @@
+const s=document.getElementById('s'), errs=[]; document.addEventListener('securitypolicyviolation',e=>{ errs.push('CSP '+e.violatedDirective+' '+e.blockedURI); s.textContent+=' | '+errs.at(-1); });
+maplibregl.setRTLTextPlugin(new URL('lib/rtl-text-0.3.0.js',document.baseURI).href,false).then(()=>s.textContent+=' | rtl ok').catch(e=>s.textContent+=' | rtl '+e);
+const m=new maplibregl.Map({container:'m',style:'https://tiles.openfreemap.org/styles/liberty',center:[10.262,47.13],zoom:13.4,attributionControl:{compact:true}});
+m.on('error',e=>s.textContent+=' | ERR '+(e.error?.message||e)); m.on('load',()=>{ m.addSource('pistes',{type:'raster',tiles:['https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png'],tileSize:256,maxzoom:18}); m.addLayer({id:'pistes',type:'raster',source:'pistes'});
+ m.addSource('h',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Point',coordinates:[10.262,47.133]}}}); s.textContent+=' | loaded v'+maplibregl.getVersion(); m.once('idle',()=>s.textContent+=' | idle, layers '+m.getStyle().layers.length); });

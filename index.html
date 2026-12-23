@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-Ugz27anwQ+w/Yx+4hsNewtnFYRH4VcBh4wcPdQqtxeQ=' 'sha256-x+k9SAkgEf34GL4GZmn4BgiBNrULgP/a+dZRRu4gfXw=' 'sha256-T4tPEv7+OrosEpO4UbM7ylxX7lA4UHOQN7lmNqzSrVU='; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org https://tiles.opensnowmap.org; connect-src 'self' data: blob: https://mvzqtynflnebryltiqeq.supabase.co wss://mvzqtynflnebryltiqeq.supabase.co https://tiles.openfreemap.org https://tiles.opensnowmap.org https://nominatim.openstreetmap.org https://photon.komoot.io https://overpass-api.de https://overpass.kumi.systems https://api.frankfurter.dev https://api.frankfurter.app https://api.open-meteo.com; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-Ugz27anwQ+w/Yx+4hsNewtnFYRH4VcBh4wcPdQqtxeQ=' 'sha256-x+k9SAkgEf34GL4GZmn4BgiBNrULgP/a+dZRRu4gfXw=' 'sha256-KV2y9R0TJhZ1ObXIb5Ik3vztvw1xaJpx4S88NEnSPuI='; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org https://tiles.opensnowmap.org; connect-src 'self' data: blob: https://mvzqtynflnebryltiqeq.supabase.co wss://mvzqtynflnebryltiqeq.supabase.co https://tiles.openfreemap.org https://tiles.opensnowmap.org https://nominatim.openstreetmap.org https://photon.komoot.io https://overpass-api.de https://overpass.kumi.systems https://api.frankfurter.dev https://api.frankfurter.app https://api.open-meteo.com; manifest-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>פטיש בשלג</title>
@@ -2609,7 +2609,7 @@ function SheetHost({c, sheet}){
 // waiting for the organizer: checks every few seconds and lets you in by itself
 function Pending({store}){
   const [nm,setNm]=useState('');
-  useEffect(()=>{ let t; const tick=async()=>{ try{ const st=await store.status(); if(st?.name) setNm(st.name); if(st?.approved){ location.reload(); return; } if(!st){ sessionStorage.setItem('rejected','1'); location.reload(); return; } }catch{} t=setTimeout(tick,5000); };
+  useEffect(()=>{ let t; const t0=Date.now(); const tick=async()=>{ clearTimeout(t); try{ const st=await store.status(); if(st?.name) setNm(st.name); if(st?.approved){ location.reload(); return; } if(!st){ sessionStorage.setItem('rejected','1'); location.reload(); return; } }catch{} if(!document.hidden) t=setTimeout(tick,Date.now()-t0<180000?5000:30000); };
     tick(); const v=()=>{ if(!document.hidden){ clearTimeout(t); tick(); } }; document.addEventListener('visibilitychange',v); return ()=>{ clearTimeout(t); document.removeEventListener('visibilitychange',v); }; },[]);
   return html`<div class="join"><img class="logo-big" src="icon-192.png" alt=""/><h1>הבקשה נשלחה ⏳</h1>
     <div class="jcard"><p style="margin-top:0">${nm?html`<b>${nm}</b>, `:''}המארגן קיבל התראה וצריך לאשר אותך. ברגע שיאשר, נכנסים לבד, אין צורך לעשות כלום.</p>

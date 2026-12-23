@@ -1,5 +1,5 @@
 // service worker: offline app shell, cached map tiles, push notifications
-const SHELL = 't69-shell-v10', LIB = 't69-lib-v1', TILES = 't69-tiles-v1';
+const SHELL = 't69-shell-v11', LIB = 't69-lib-v1', TILES = 't69-tiles-v1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png'];
 const LIBS = ['heebo.css', 'heebo-hebrew.woff2', 'heebo-latin.woff2', 'preact-htm-3.1.1.js', 'supabase-2.120.0.js', 'maplibre-5.24.2.js', 'maplibre-5.24.2.css', 'rtl-text-0.3.0.js'].map(f => './lib/' + f);
 

@@ -96,10 +96,10 @@ main{position:relative;overflow:hidden}
 .chip{display:flex;align-items:center;gap:6px;white-space:nowrap;background:var(--card);border:1px solid var(--line);padding:0 12px;border-radius:99px;font-size:14px;box-shadow:0 1px 6px rgb(0 0 0/.08);min-height:40px;flex:none}
 .chip .ic{width:17px;height:17px}
 .chip.on{background:#141518;color:#efeee9;border-color:#141518}.chip.on .ic{color:var(--acc)}
-.fabs{position:absolute;left:14px;bottom:166px;display:flex;flex-direction:column;gap:10px;z-index:5}
+.fabs{position:absolute;left:14px;bottom:calc(var(--pp,150px) + 16px);display:flex;flex-direction:column;gap:10px;z-index:5}
 .fab{width:52px;height:52px;border-radius:50%;background:var(--card);display:grid;place-items:center;box-shadow:var(--sh);color:var(--ink)}
 .fab.acc{background:var(--acc);color:#141518}
-.zoom{position:absolute;right:14px;bottom:166px;display:flex;flex-direction:column;background:var(--card);border-radius:10px;box-shadow:var(--sh);overflow:hidden;z-index:4;color:var(--ink)}
+.zoom{position:absolute;right:14px;bottom:calc(var(--pp,150px) + 16px);display:flex;flex-direction:column;background:var(--card);border-radius:10px;box-shadow:var(--sh);overflow:hidden;z-index:4;color:var(--ink)}
 .zoom button{width:44px;height:44px;display:grid;place-items:center}.zoom button+button{border-top:1px solid var(--line)}
 .maptag{position:absolute;right:12px;top:60px;font-size:11.5px;background:rgb(255 255 255/.88);color:#3b3a36;padding:3px 8px;border-radius:6px;z-index:4;pointer-events:none}
 .banner{position:absolute;top:60px;left:10px;right:10px;z-index:6;background:var(--card);border-radius:12px;box-shadow:var(--sh);padding:8px 8px 8px 12px;display:flex;align-items:center;gap:10px;font-size:14px}
@@ -372,6 +372,10 @@ details.raw summary,details.more summary{cursor:pointer;font-size:14px;color:var
 .psbusy,.psby{font-size:12px;color:var(--mut);padding:6px 10px}.psby{text-align:left;direction:ltr}
 .gmk{position:absolute;transform:translate(-50%,-50%);cursor:pointer}
 /* v9 */
+.myday{display:grid;gap:6px;margin:-4px 0 12px}
+.mdrow{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit;font-size:14.5px;text-align:start;min-height:44px}.mdrow bdi{white-space:nowrap}
+.mdrow.warn{border-color:#e0a800;background:var(--softacc)}
+.toast.undo{display:flex;align-items:center;gap:14px;pointer-events:auto}.toast.undo button{background:none;border:0;color:#f2c200;font:700 15px/1 Heebo,sans-serif;padding:8px 4px}
 .nights .day .nc{display:block;font-style:normal;font-size:11px;color:var(--mut);font-weight:600;margin-top:2px}.nights .day.on .nc{color:inherit;opacity:.85}
 .nights .day.out{opacity:.6}.pickn .day.on{background:var(--acc);color:#141518}
 .lodge h3{margin:0;font-size:17px}.lodge-h{display:flex;justify-content:space-between;align-items:center}
@@ -632,6 +636,9 @@ const CAT_FILTER = {lodging:'lodging',apres:'night',nightlife:'night',food:'food
 const KSTYLE = k => `--k:${k.color};--kf:${k.fg||'#fff'}`;
 const MODES = { flight:{label:'טיסה',icon:'plane',ph:'LY347'}, train:{label:'רכבת',icon:'train',ph:'RJX 160'}, shuttle:{label:'הסעה',icon:'bus',ph:'Arlberg Express'}, bus:{label:'אוטובוס',icon:'bus',ph:'קו 4248'}, car:{label:'רכב',icon:'car',ph:'רכב שכור'} };
 const FILTERS = [['people','אנשים','users'],['plans','תוכניות','cal'],['night','בילוי','moon'],['food','אוכל וקפה','food'],['lodging','לינה','bed'],['ski','גלישה','ski'],['transport','תחבורה','train']];
+// each person's part of an expense: by weights (e.g. nights) when "shares" is set, otherwise equal
+const sharesOf=(e,ids)=>{ const sp=ids||e.split_among||[]; const w=e.shares&&typeof e.shares==='object'?e.shares:null;
+  const tot=w?sp.reduce((t,id)=>t+(+w[id]||0),0):0; return Object.fromEntries(sp.map(id=>[id, w&&tot>0?(+w[id]||0)/tot : 1/sp.length])); };
 const ECATS = {food:['אוכל','food'],drinks:['שתייה','beer'],transport:['תחבורה','bus'],lodging:['לינה','bed'],ski:['סקי','ski'],other:['אחר','dots']};
 const POI_KIND = {bar:'בר',pub:'פאב',nightclub:'מועדון',biergarten:'בירגרטן',restaurant:'מסעדה',cafe:'בית קפה',fast_food:'אוכל מהיר',sauna:'סאונה',spa:'ספא'};
 const PLACES_HINT = ['TLV','ZRH','MUC','INN','FDH','Zürich Flughafen','Zürich HB','München Flughafen','München Hbf','Innsbruck Hbf','St. Anton am Arlberg'];
@@ -734,7 +741,7 @@ function balances(d, rate){
   for(const e of d.expenses){
     const v = e.currency==='ILS' ? Number(e.amount)/rate : Number(e.amount);
     const sp=(e.split_among||[]).filter(id=>id in bal); if(!sp.length || !(e.paid_by in bal)) continue;
-    bal[e.paid_by]+=v; const share=v/sp.length; sp.forEach(id=>bal[id]-=share);
+    bal[e.paid_by]+=v; const fr=sharesOf(e,sp); sp.forEach(id=>bal[id]-=v*fr[id]);
   }
   for(const s of d.settlements){ if(s.from_member in bal) bal[s.from_member]+=Number(s.amount); if(s.to_member in bal) bal[s.to_member]-=Number(s.amount); }
   return bal;
@@ -1339,9 +1346,10 @@ function PlanBar({c}){
   const n=c.d.members.filter(m=>plannedAt(c,m.id)).length;
   const active=c.d.plans.filter(p=>String(p.starts_at).slice(0,10)===c.planDay&&planActive(p,c.planTime));
   return html`<div class="planbar">
-    <div class="pb-h"><button class="ib sm" disabled=${i<=0} onClick=${()=>c.setPlanDay(c.days[i-1])} aria-label="יום קודם">${I('chevr')}</button>
+    <div class="pb-h"><!-- same direction as the hours bar below: earlier on the left, later on the right -->
+      <button class="ib sm" disabled=${i>=c.days.length-1} onClick=${()=>c.setPlanDay(c.days[i+1])} aria-label="יום הבא">${I('chevr')}</button>
       <b>יום ${dp.dow} ${dp.dm} · <bdi dir="ltr">${fmtMin(c.planTime)}</bdi></b>
-      <button class="ib sm" disabled=${i>=c.days.length-1} onClick=${()=>c.setPlanDay(c.days[i+1])} aria-label="יום הבא">${I('chevl')}</button>
+      <button class="ib sm" disabled=${i<=0} onClick=${()=>c.setPlanDay(c.days[i-1])} aria-label="יום קודם">${I('chevl')}</button>
       <button class="ib sm" onClick=${()=>c.setPlanMode(false)} aria-label="חזרה למפה החיה">${I('x','sm')}</button></div>
     <input type="range" dir="ltr" min="420" max="1425" step="15" value=${c.planTime} onInput=${e=>c.setPlanTime(Number(e.target.value))} aria-label="שעה"/>
     <div class="pb-scale"><span>07:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
@@ -1371,11 +1379,16 @@ function MapScreen({c, active}){
 }
 
 function People({c}){
+  // keep the map buttons above the friends list, whatever its height (search row, small phones)
+  const box=useRef(null);
+  useEffect(()=>{ const el=box.current; if(!el||!window.ResizeObserver) return; const root=document.documentElement;
+    const ro=new ResizeObserver(()=>root.style.setProperty('--pp',Math.round(el.offsetHeight)+'px')); ro.observe(el);
+    return ()=>{ ro.disconnect(); root.style.removeProperty('--pp'); }; },[]);
   const {d}=c; const lodges=d.places.filter(p=>p.category==='lodging'); const [q,setQ]=useState('');
   const qq=q.trim().toLowerCase();
   const list=d.members.filter(m=>(!c.lodgeF||lodgingOf(c,m.id)===c.lodgeF)&&(!qq||m.name.toLowerCase().includes(qq))).map(m=>({m,l:c.locOf[m.id]}))
     .sort((a,b)=> (b.m.id===c.me?.id)-(a.m.id===c.me?.id) || (!!b.l)-(!!a.l) || (b.l&&a.l ? new Date(b.l.updated_at)-new Date(a.l.updated_at) : 0));
-  return html`<div class="people">
+  return html`<div class="people" ref=${box}>
     <div class="people-h"><b>החבר׳ה <span class="mut">${list.length}</span></b>
       ${lodges.length>0 && html`<label><span class="sr">סינון לפי לינה</span><select value=${c.lodgeF} onChange=${e=>c.setLodgeF(e.target.value)}><option value="">כל הלינות</option>${lodges.map(p=>html`<option value=${p.id}>${p.name}</option>`)}</select></label>`}
       ${(d.daily_stats||[]).length>0&&html`<button class="ib sm" onClick=${()=>c.open({type:'records'})} aria-label="שיאי היום" title="שיאי היום">${I('trophy')}</button>`}
@@ -1437,6 +1450,19 @@ function PlanCard({c, p}){
       :html`<div class="pc-act"><button class=${'rs'+(mine==='going'?' on':'')} onClick=${()=>rsvp(c,p.id,'going')}>${I('check','sm')} אגיע</button><button class=${'rs'+(mine==='maybe'?' on':'')} onClick=${()=>rsvp(c,p.id,'maybe')}>אולי</button></div>`}
   </article>`;
 }
+// "my day" in one look: where I sleep tonight, my flight or train, and today's fastest
+function MyDay({c,day}){
+  if(!c.me||!NIGHTS.includes(day)&&!(c.d.trips||[]).some(t=>t.member_id===c.me.id&&String(t.depart_at||'').slice(0,10)===day)) return null;
+  const st=stayAt(c,c.me.id,day), pl=st&&c.placeById[st.place_id], inTrip=TRIP_NIGHTS.includes(day);
+  const trips=(c.d.trips||[]).filter(t=>t.member_id===c.me.id&&[String(t.depart_at||'').slice(0,10),String(t.arrive_at||'').slice(0,10)].includes(day));
+  const recs=day===viennaDay()?(c.d.daily_stats||[]).filter(r=>r.day===day&&r.max_kmh!=null&&c.byId[r.member_id]).sort((a,b)=>b.max_kmh-a.max_kmh):[];
+  const rows=[];
+  if(st) rows.push(html`<button class="mdrow" onClick=${()=>c.open({type:'place',id:st.place_id})}>${I('bed','sm')}<span>הלילה: <b>${pl?.name||'?'}</b>${st.room?` · ${st.room}`:''}</span></button>`);
+  else if(inTrip) rows.push(html`<button class="mdrow warn" onClick=${()=>c.open({type:'stayForm',draft:{member_id:c.me.id}})}>${I('bed','sm')}<span>עוד אין לך לינה ללילה הזה · <u>שיבוץ</u></span></button>`);
+  trips.forEach(t=>{ const dep=String(t.depart_at||'').slice(0,10)===day; rows.push(html`<button class="mdrow" onClick=${()=>c.setView('trips')}>${I(t.mode==='train'?'train':t.mode==='flight'?'plane':'car','sm')}<span>${t.code?html`<bdi dir="ltr">${t.code}</bdi> · `:''}${dep?`יציאה ${hm(t.depart_at)}`:`הגעה ${hm(t.arrive_at)}`}${t.from_name&&t.to_name?html` · <bdi dir="ltr">${t.from_name} → ${t.to_name}</bdi>`:''}</span></button>`); });
+  if(recs.length) rows.push(html`<button class="mdrow" onClick=${()=>c.open({type:'records'})}>${I('trophy','sm')}<span>הכי מהיר היום: <b>${recs[0].member_id===c.me.id?'אני':short(c.byId[recs[0].member_id].name)}</b> · <bdi dir="ltr">${Math.round(recs[0].max_kmh)} קמ״ש</bdi></span></button>`);
+  return rows.length?html`<div class="myday">${rows}</div>`:null;
+}
 function PlansScreen({c}){
   const day=c.planDay, dp=dayParts(day);
   const counts={}; c.d.plans.forEach(p=>{ const k=String(p.starts_at).slice(0,10); counts[k]=(counts[k]||0)+1; });
@@ -1446,6 +1472,7 @@ function PlansScreen({c}){
     <${DayPicker} c=${c} value=${day} onPick=${c.setPlanDay} counts=${counts}/>
     <h2 class="dayh">יום ${dp.dow}, ${dp.dm}${(()=>{ const t=c.wx?.spots?.[1]?.daily; const i=(t?.time||[]).indexOf(day); if(i<0) return ''; const [em,lab]=WX_CODE(t.weather_code?.[i]); const sn=Math.round(t.snowfall_sum?.[i]||0);
       return html`<button class="daywx" onClick=${()=>c.open({type:'weather'})} title=${lab}>${em} <bdi dir="ltr">${deg(t.temperature_2m_max?.[i])}</bdi>${sn>0?` · ❄️ ${sn} ס״מ`:''}</button>`; })()}</h2>
+    <${MyDay} c=${c} day=${day}/>
     ${list.length ? html`<div class="plist">${list.map(p=>html`<${PlanCard} key=${p.id} c=${c} p=${p}/>`)}</div>`
       : html`<div class="empty">${I('cal','xl')}<b>יום ריק בינתיים</b><p>פתחו מפגש, אפרה או מסלול, וכולם יראו את זה במפה.</p><button class="btn acc" onClick=${()=>c.open({type:'planForm',draft:{day}})}>פתח תוכנית</button></div>`}
   </section>`;
@@ -1764,7 +1791,7 @@ function MoneyScreen({c}){
   const mine=bal[c.me.id]||0;
   const toEur=e=>e.currency==='ILS'?Number(e.amount)/c.eurIls:Number(e.amount);
   const total=c.d.expenses.reduce((s,e)=>s+toEur(e),0);
-  const myShare=c.d.expenses.reduce((s,e)=>{ const sp=e.split_among||[]; return sp.includes(c.me.id)?s+toEur(e)/sp.length:s; },0);
+  const myShare=c.d.expenses.reduce((s,e)=>{ const sp=e.split_among||[]; return sp.includes(c.me.id)?s+toEur(e)*sharesOf(e)[c.me.id]:s; },0);
   const max=Math.max(1,...Object.values(bal).map(Math.abs));
   const exps=c.d.expenses.slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
   return html`<section class="screen">
@@ -1792,7 +1819,7 @@ function MoneySummary({c, bal, plan, toEur, total}){
   const byCat={}; c.d.expenses.forEach(e=>{ const k=ECATS[e.category]?e.category:'other'; byCat[k]=(byCat[k]||0)+toEur(e); });
   const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]), cmax=Math.max(1,...cats.map(x=>x[1]));
   const paid={}, share={}; c.d.members.forEach(m=>{ paid[m.id]=0; share[m.id]=0; });
-  c.d.expenses.forEach(e=>{ const v=toEur(e), sp=(e.split_among||[]).filter(id=>id in share); if(e.paid_by in paid) paid[e.paid_by]+=v; sp.forEach(id=>share[id]+=v/sp.length); });
+  c.d.expenses.forEach(e=>{ const v=toEur(e), sp=(e.split_among||[]).filter(id=>id in share); if(e.paid_by in paid) paid[e.paid_by]+=v; const fr=sharesOf(e,sp); sp.forEach(id=>share[id]+=v*fr[id]); });
   const rows=c.d.members.filter(m=>paid[m.id]||share[m.id]).sort((a,b)=>share[b.id]-share[a.id]);
   const text=()=>[`סיכום הוצאות · ${C.APP_NAME}`,`סה״כ: ${eur(total)}`,'',...cats.map(([k,v])=>`${ECATS[k][0]}: ${eur(v)}`),'','העברות לסגירה:',...(plan.length?plan.map(x=>`${c.byId[x.from]?.name} ← ${c.byId[x.to]?.name}: ${eur(x.amount)}`):['אין, כולם מאוזנים'])].join('\n');
   return html`<div class="elist">
@@ -1809,7 +1836,10 @@ function ExpenseForm({c, draft}){
   const set=(k,v)=>setF(o=>({...o,[k]:v}));
   const amt=Number(String(f.amount).replace(',','.'));
   const save=e=>{ e.preventDefault(); if(!(amt>0)) return c.toast('סכום לא תקין'); if(!f.split_among.length) return c.toast('בחרו על מי זה מתחלק');
-    c.run(async()=>{ await c.store.save('expenses',{...(f.id?{id:f.id}:{}),title:f.title.trim()||'הוצאה',amount:r2(amt),currency:f.currency,category:f.category||'other',paid_by:f.paid_by,split_among:f.split_among,created_by:f.created_by||c.me.id}); c.close(); },'ההוצאה נוספה'); };
+    c.run(async()=>{ await c.store.save('expenses',{...(f.id?{id:f.id}:{}),title:f.title.trim()||'הוצאה',amount:r2(amt),currency:f.currency,category:f.category||'other',paid_by:f.paid_by,split_among:f.split_among,
+      // keep a by-nights split only while the same people are in it
+      shares:keepW?draft.shares:null,created_by:f.created_by||c.me.id}); c.close(); },'ההוצאה נוספה'); };
+  const keepW=!!draft?.shares&&[...f.split_among].sort().join()===[...(draft.split_among||[])].sort().join();
   return html`<form class="form" onSubmit=${save}>
     <label class="fld"><span>על מה?</span><input id="ef-title" value=${f.title} onInput=${e=>set('title',e.target.value)} placeholder="סופר, מונית, ארוחה…" maxlength="60"/></label>
     <div class="two"><label class="fld"><span>סכום</span><input id="ef-amount" inputmode="decimal" value=${f.amount} onInput=${e=>set('amount',e.target.value)} placeholder="0" required/></label>
@@ -1817,15 +1847,17 @@ function ExpenseForm({c, draft}){
     <div class="kinds">${Object.entries(ECATS).map(([k,[l,i]])=>html`<button type="button" class=${'kind'+(f.category===k?' on':'')} style="--k:#141518" onClick=${()=>set('category',k)} aria-pressed=${f.category===k}>${I(i)}<span>${l}</span></button>`)}</div>
     <div class="fld"><span>מי שילם?</span><${AvPick} c=${c} value=${f.paid_by} onChange=${v=>set('paid_by',v)}/></div>
     <div class="fld"><span>על מי זה מתחלק? (${f.split_among.length})</span><div class="row"><button type="button" class="btn soft" onClick=${()=>set('split_among',all)}>כולם</button><button type="button" class="btn soft" onClick=${()=>set('split_among',[])}>נקה</button>${amt>0&&f.split_among.length>0&&html`<span class="mut">${f.currency==='ILS'?'₪'+fmt(amt/f.split_among.length):eur(amt/f.split_among.length)} לאחד</span>`}</div>
-      <${AvPick} c=${c} value=${f.split_among} onChange=${v=>set('split_among',v)} multi/></div>
+      <${AvPick} c=${c} value=${f.split_among} onChange=${v=>set('split_among',v)} multi/>
+      ${draft?.shares&&html`<p class="hint" style="margin:6px 0 0">${keepW?'ההוצאה מתחלקת לפי לילות. אם משנים מי משתתף, היא תתחלק שווה בשווה.':'שינית מי משתתף, אז ההוצאה תתחלק עכשיו שווה בשווה.'}</p>`}</div>
     <button class="btn acc big" type="submit">${f.id?'שמור':'הוסף הוצאה'}</button>
   </form>`;
 }
 function ExpenseSheet({c, id}){
   const e=c.d.expenses.find(x=>x.id===id); if(!e) return html`<p class="mut">ההוצאה נמחקה.</p>`;
   const m=c.byId[e.paid_by], n=(e.split_among||[]).length, sym=e.currency==='ILS'?'₪':'€';
-  return html`<div class="prof"><img class="av-xl" src=${avatarOf(m)} alt=""/><div><h3>${e.title}</h3><p>${sym}${fmt(e.amount)} · ${(ECATS[e.category]||ECATS.other)[0]} · שילם/ה ${m?.name||'?'}</p><p>${sym}${fmt(n?e.amount/n:0)} לכל אחד מ-${n}</p></div></div>
-    <div class="box"><h4>מתחלק על</h4><${Chips} c=${c} ids=${e.split_among||[]}/></div>
+  return html`<div class="prof"><img class="av-xl" src=${avatarOf(m)} alt=""/><div><h3>${e.title}</h3><p>${sym}${fmt(e.amount)} · ${(ECATS[e.category]||ECATS.other)[0]} · שילם/ה ${m?.name||'?'}</p>${e.shares?html`<p>מתחלק לפי לילות בין ${n}</p>`:html`<p>${sym}${fmt(n?e.amount/n:0)} לכל אחד מ-${n}</p>`}</div></div>
+    ${e.shares?html`<div class="box"><h4>מי משלם כמה</h4>${(()=>{ const fr=sharesOf(e); return (e.split_among||[]).slice().sort((a,b)=>fr[b]-fr[a]).map(id=>{ const u=c.byId[id]; return u&&html`<div class="stayrow"><img src=${avatarOf(u)} alt=""/><b>${id===c.me.id?'אני':short(u.name)}</b><span>${+e.shares[id]||0} לילות · <bdi dir="ltr">${sym}${fmt(e.amount*fr[id])}</bdi></span></div>`; }); })()}</div>`
+      :html`<div class="box"><h4>מתחלק על</h4><${Chips} c=${c} ids=${e.split_among||[]}/></div>`}
     <div class="row" style="margin-top:14px"><button class="btn soft" onClick=${()=>c.open({type:'expenseForm',draft:e})}>${I('edit')} עריכה</button>${canDel(c,'expenses',e)&&html`<${ConfirmBtn} onConfirm=${()=>c.run(async()=>{ await c.store.remove('expenses',e); c.close(); },'ההוצאה נמחקה')}>מחיקה<//>`}</div>`;
 }
 
@@ -1881,7 +1913,8 @@ function LodgingCard({c,p,night,inSheet}){
       :html`<p class="mut">אף אחד לא משובץ כאן בלילה הזה.</p>`}
     <details class="more"><summary>כל השיבוצים כאן (${st.length})</summary>
       ${st.sort((a,b)=>a.from_night.localeCompare(b.from_night)).map(x=>{ const m=c.byId[x.member_id]; return m&&html`<button class="stayrow" onClick=${()=>c.open({type:'stayForm',draft:x})}><img src=${avatarOf(m)} alt=""/><b>${short(m.name)}</b><span>${x.room?x.room+' · ':''}${stayLabel(x)}</span></button>`; })}</details>
-    <button class="btn soft" style="margin-top:8px" onClick=${()=>c.open({type:'stayForm',draft:{place_id:p.id}})}>${I('plus')} שיבוץ ללינה הזו</button></div>`;
+    <div class="row" style="margin-top:8px"><button class="btn soft" onClick=${()=>c.open({type:'stayForm',draft:{place_id:p.id}})}>${I('plus')} שיבוץ ללינה הזו</button>
+      ${st.length>0&&html`<button class="btn soft" onClick=${()=>c.open({type:'lodgeCost',id:p.id})}>${I('euro')} חלוקת העלות</button>`}</div></div>`;
 }
 function LodgingView({c}){
   const [night,setNight]=useState(tonight());
@@ -1899,6 +1932,28 @@ function LodgingView({c}){
       <div class="chiplist">${missing.map(m=>html`<button class="mchip" onClick=${()=>c.open({type:'stayForm',draft:{member_id:m.id}})}><img src=${avatarOf(m)} alt=""/><span>${m.id===c.me?.id?'אני':short(m.name)}</span></button>`)}</div>
       <p class="hint" style="margin-bottom:0">לחיצה על מישהו משבצת אותו.</p></div>`}
   </div>`;
+}
+// split a lodging's price by the nights each person slept there
+function LodgeCost({c,id}){
+  const p=c.placeById[id]; const st=(c.d.stays||[]).filter(x=>x.place_id===id);
+  const nights={}; st.forEach(x=>{ nights[x.member_id]=(nights[x.member_id]||0)+nightsIn(x); });
+  const ids=Object.keys(nights).filter(m=>c.byId[m]);
+  const prev=c.d.expenses.find(e=>e.category==='lodging'&&e.title===`לינה: ${p?.name}`);
+  const [f,setF]=useState({amount:'',currency:'EUR',paid_by:c.me.id}); const set=(k,v)=>setF(o=>({...o,[k]:v}));
+  const amt=parseFloat(String(f.amount).replace(',','.')), tot=ids.reduce((t,m)=>t+nights[m],0), sym=f.currency==='ILS'?'₪':'€';
+  if(!p) return html`<p class="mut">המקום נמחק.</p>`;
+  if(!ids.length) return html`<p>עוד אין שיבוצים בלינה הזו.</p>`;
+  const save=()=>{ if(!(amt>0)) return c.toast('סכום לא תקין');
+    c.run(async()=>{ await c.store.save('expenses',{title:`לינה: ${p.name}`,amount:r2(amt),currency:f.currency,category:'lodging',paid_by:f.paid_by,split_among:ids,shares:nights,created_by:c.me.id}); c.close(); c.setView('money'); },'נוסף לכסף, מחולק לפי לילות'); };
+  return html`<div class="form">
+    <p style="margin-top:0"><b>${p.name}</b> · ${tot} לילות בסך הכול, של ${ids.length} אנשים. כל אחד משלם לפי מספר הלילות שלו.</p>
+    ${prev&&html`<p class="jnote" style="max-width:none">כבר יש הוצאה בשם "${prev.title}". אם זה אותו תשלום, אפשר לערוך אותה בלשונית כסף במקום להוסיף שוב.</p>`}
+    <div class="two"><label class="fld"><span>המחיר הכולל</span><input inputmode="decimal" value=${f.amount} onInput=${e=>set('amount',e.target.value)} placeholder="0"/></label>
+      <div class="fld"><span>מטבע</span><div class="seg"><button type="button" class=${f.currency==='EUR'?'on':''} onClick=${()=>set('currency','EUR')}>€ יורו</button><button type="button" class=${f.currency==='ILS'?'on':''} onClick=${()=>set('currency','ILS')}>₪ שקל</button></div></div></div>
+    <label class="fld"><span>מי שילם</span><select value=${f.paid_by} onChange=${e=>set('paid_by',e.target.value)}>${c.d.members.map(m=>html`<option value=${m.id}>${m.id===c.me.id?'אני':m.name}</option>`)}</select></label>
+    <div class="box" style="margin:4px 0 12px"><h4>מי משלם כמה</h4>${ids.slice().sort((a,b)=>nights[b]-nights[a]).map(m=>{ const u=c.byId[m];
+      return html`<div class="stayrow"><img src=${avatarOf(u)} alt=""/><b>${m===c.me.id?'אני':short(u.name)}</b><span>${nights[m]} לילות${amt>0?html` · <bdi dir="ltr">${sym}${fmt(amt*nights[m]/tot)}</bdi>`:''}</span></div>`; })}</div>
+    <button class="btn acc big" onClick=${save}>הוספה לכסף</button></div>`;
 }
 function StayForm({c,draft}){
   const lodges=c.d.places.filter(p=>p.category==='lodging');
@@ -2461,7 +2516,7 @@ function AddMenu({c}){
 }
 
 const SHEETS={
-  stayForm:['שיבוץ ללינה',StayForm],
+  stayForm:['שיבוץ ללינה',StayForm], lodgeCost:['חלוקת עלות הלינה',LodgeCost],
   help:['צריך עזרה',HelpSheet], records:['שיאי היום',Records],
   weather:['מזג אוויר ושלג',Weather],
   privacy:['פרטיות ואבטחה',()=>html`<${PrivacyText}/>`],
@@ -2585,8 +2640,13 @@ function App({store}){
   const setGeoOk=v=>{ setGeoOkS(v); $ls.set('geoOk',v); };
   const setView=v=>{ setViewS(v); try{ history.replaceState(null,'','#'+v); }catch{} if(v==='map') setTimeout(()=>mapApi.current?.resize?.(),40); };
   const setFilters=f=>{ setFiltersS(f); $ls.set('filters2',f); };
-  const toast=m=>{ setToastMsg(m); clearTimeout(toastT.current); toastT.current=setTimeout(()=>setToastMsg(null),2800); };
-  const run=async(fn,ok)=>{ try{ await fn(); if(ok) toast(ok); }catch(e){ toast('לא הצליח: '+heErr(String(e.message||e))); } };
+  const toast=m=>{ setToastMsg(m); clearTimeout(toastT.current); toastT.current=setTimeout(()=>setToastMsg(null),m?.undo?6000:2800); };
+  // every delete can be undone for a few seconds: the row is kept and saved back with the same id
+  const lastDel=useRef(null);
+  const ustore=useMemo(()=>Object.assign(Object.create(store),{ remove:async(t,row)=>{ const r=await store.remove(t,row); lastDel.current={t,row:{...row}}; return r; } }),[store]);
+  const run=async(fn,ok)=>{ lastDel.current=null; try{ await fn(); const del=lastDel.current; lastDel.current=null;
+      if(del&&ok) toast({msg:ok,undo:async()=>{ try{ await store.save(del.t,del.row); toast('הוחזר'); }catch(e){ toast('לא הצליח להחזיר: '+heErr(String(e.message||e))); } }});
+      else if(ok) toast(ok); }catch(e){ toast('לא הצליח: '+heErr(String(e.message||e))); } };
   const flyTo=(lon,lat,o)=>{ if(view!=='map') setView('map'); setTimeout(()=>mapApi.current?.flyTo(lon,lat,o),view==='map'?0:90); };
   const startPick=(label,cb)=>{ setSheet(null); setView('map'); setPick({label,cb}); };
   const cancelPick=()=>setPick(null);
@@ -2673,7 +2733,7 @@ function App({store}){
   if(phase==='join') return html`<${Join} store=${store} onDone=${(linked,pend)=>{ if(pend) return setPhase('pending'); setPhase('ready'); if(!linked) setSheet({type:'welcome'}); else toast('מחובר. זה אותו פרופיל כמו במכשיר הקודם'); }}/>`;
   if(!me) return html`<${Splash} msg=${store.s.meta.loaded&&phase==='ready'?'הפרופיל שלך כבר לא בקבוצה. בקשו מהמארגן קישור הזמנה.':undefined}/>`;
 
-  const c={d,me,pendingList,store,view,setView,open:setSheet,close:()=>setSheet(null),toast,run,mapApi,pick,startPick,cancelPick,confirmPick,flyTo,filters,setFilters,lodgeF,setLodgeF,
+  const c={d,me,pendingList,store:ustore,view,setView,open:setSheet,close:()=>setSheet(null),toast,run,mapApi,pick,startPick,cancelPick,confirmPick,flyTo,filters,setFilters,lodgeF,setLodgeF,
     install,setGuide,glFail,setGlFail,follow,setFollow,bearing,setBearing,zoom,setZoom,wx,locateTap,resetNorth,tour,setTour,eurIls,rateLive:!!rate,byId,locOf,placeById,days,planDay,setPlanDay,locateMe,geoOk,markSeen,pois,peopleOpen,setPeopleOpen,planMode,setPlanMode,planTime,setPlanTime,boardSeg,setBoardSeg};
   const live=d.locations.filter(l=>fresh(l.updated_at)==='live' && byId[l.member_id]?.sharing!==false).length;
   const unread=d.messages.filter(m=>m.member_id!==me.id && new Date(m.created_at).getTime()>chatSeen).length; c.unread=unread;
@@ -2703,7 +2763,7 @@ function App({store}){
     ${sheet&&html`<${SheetHost} c=${c} sheet=${sheet}/>`}
     ${tour!=null&&!sheet&&html`<${Tour} c=${c}/>`}
     ${guide&&html`<${InstallGuide} c=${c}/>`}
-    ${toastMsg&&html`<div class="toast" role="status">${toastMsg}</div>`}
+    ${toastMsg&&html`<div class=${'toast'+(toastMsg.undo?' undo':'')} role="status">${toastMsg.msg||toastMsg}${toastMsg.undo&&html`<button onClick=${()=>{ const u=toastMsg.undo; setToastMsg(null); u(); }}>ביטול</button>`}</div>`}
   </div>`;
 }
 

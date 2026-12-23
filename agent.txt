@@ -67,6 +67,7 @@ curl -s -X POST 'https://mvzqtynflnebryltiqeq.supabase.co/rest/v1/rpc/agent' -H 
   -d '{"token":"T","action":"insert","table":"expenses","data":{"title":"פיצה","amount":64,"split_among":["<id1>","<id2>"],"category":"food"}}'
 
 ## Good manners
+- An expense may have "shares" ({member_id: weight}, e.g. nights in a lodging): then split it by those weights, not equally.
 - If help_requests is not empty, tell your owner first: who needs help, where (map link) and how long ago.
 - Check "state" for an existing plan before creating a duplicate.
 - Confirm with your owner before deleting, before paying-back entries, and before chat messages

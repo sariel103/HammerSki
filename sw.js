@@ -1,5 +1,5 @@
 // 69 — service worker: offline app shell, cached map tiles, push notifications
-const SHELL = 't69-shell-v7', CDN = 't69-cdn-v1', TILES = 't69-tiles-v1';
+const SHELL = 't69-shell-v8', CDN = 't69-cdn-v1', TILES = 't69-tiles-v1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png'];
 
 self.addEventListener('install', e => {

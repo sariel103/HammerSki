@@ -32,7 +32,8 @@ the same person (no second sign-up). Fails if that name already exists in the gr
    {"token":"T","action":"state"}
    -> me (your owner's member id), now_resort_time, members, locations, places, plans, rsvps,
       trips, expenses, settlements, notes, tasks, messages (last 100), eur_ils,
-      help_requests (open "I need help" alerts with lat/lon, last 12h), daily_records (top speed km/h and highest altitude per member per day)
+      help_requests (open "I need help" alerts with lat/lon, last 12h), daily_records (top speed km/h and highest altitude per member per day),
+      stays (who sleeps in which lodging: member_id, place_id, from_night..to_night inclusive, room)
    Times of plans/trips are LOCAL wall-clock time at the resort (Europe/Vienna), no timezone,
    format "2027-01-03T16:00". Use member ids from "members"; find ids by name.
 
